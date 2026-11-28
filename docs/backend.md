@@ -131,3 +131,12 @@ npx prisma migrate dev --name degisiklik_adi
 ```
 
 Sunucu konteyneri her açılışta `prisma migrate deploy` çalıştırır, bekleyen migrasyonlar kendiliğinden uygulanır.
+
+## Sunucu yokken: "Bu cihazda oyna"
+
+Oyun sunucusuna ulaşılamazsa (ağ hatası) giriş ekranında **Bu cihazda oyna** düğmesi çıkar.
+
+- **Hesap tarayıcıda açılır:** Aynı ad ve şifreyle tarayıcıda bir hesap açılır (`client/src/api/localApi.ts`). Şifre düz metin saklanmaz, SHA-256 özeti tutulur.
+- **Kayıt yalnızca o tarayıcıda durur:** Kayıt `localStorage`'a yazılır, başka cihaza geçmez.
+- **Yeniden açılış:** Sayfa yenilenince sunucu hâlâ yoksa bu cihazdaki oturumla doğrudan oyuna girilir.
+- **Sunucu varken:** Hesaplar her zamanki gibi sunucuda tutulur. Bu cihazda açılan kayıtlar sunucuya otomatik taşınmaz.
