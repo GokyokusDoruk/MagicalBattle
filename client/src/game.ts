@@ -1,4 +1,5 @@
-import { ApiClient, resolveApiUrl, type ApiUser } from './api/client';
+import { ApiClient, ApiError, resolveApiUrl, type ApiUser } from './api/client';
+import { LocalApi, isLocalUser } from './api/localApi';
 import { Narrator } from './audio/narrator';
 import { getSoundEngine } from './audio/sfx/engine';
 import { CHAPTER_SCENES } from './data/story/scenes';
@@ -94,20 +95,43 @@ const quests = new QuestTracker();
 const progress = new Progress(gates, quests);
 
 // --- Hesap ve kayıt -------------------------------------------------------------------------
-const api = new ApiClient(resolveApiUrl(location.hostname, import.meta.env.VITE_API_URL));
+const remoteApi = new ApiClient(resolveApiUrl(location.hostname, import.meta.env.VITE_API_URL));
+/** Sunucuya ulaşılamazsa "Bu cihazda oyna": hesap ve kayıt tarayıcıda */
+const localApi = new LocalApi(
+  (() => {
+    try {
+      return window.localStorage;
+    } catch {
+      // Depo kapalıysa (gizli sekme vb.) bellekte tutulur: bu oturum boyunca oynanır
+      const mem = new Map<string, string>();
+      return { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    }
+  })(),
+);
+type GameApi = Pick<ApiClient, 'me' | 'logout' | 'getSave' | 'putSave'>;
+let api: GameApi = remoteApi;
 
-/** Açık oturum varsa onu kullanır, yoksa giriş ekranını (büyücü adı + şifre) gösterir. Kayıtsız oyun yoktur. */
+/**
+ * Açık oturum varsa onu kullanır, yoksa giriş ekranını (büyücü adı + şifre) gösterir.
+ * Sunucu yoksa giriş ekranında "Bu cihazda oyna" çıkar; bu cihazda açılmış oturum varsa doğrudan oyuna girilir.
+ */
 async function authenticate(): Promise<ApiUser> {
+  let serverDown = false;
   try {
-    const existing = await api.me();
+    const existing = await remoteApi.me();
     if (existing) return existing;
-  } catch {
-    // Sunucuya ulaşılamadı: giriş ekranı kendi hata mesajını gösterir, oyuncu tekrar deneyebilir
+  } catch (err) {
+    serverDown = err instanceof ApiError && err.code === 'NETWORK';
   }
-  return showAuthScreen(api);
+  if (serverDown) {
+    const local = await localApi.me();
+    if (local) return local;
+  }
+  return showAuthScreen(remoteApi, localApi, serverDown);
 }
 
 const user = await authenticate();
+if (isLocalUser(user)) api = localApi;
 
 let save: SaveData | null = null;
 let savingEnabled = true;
@@ -186,6 +210,7 @@ document.body.appendChild(
   ),
 );
 if (loadFailed) toast.show('Kayıt yüklenemedi. Bu oturumda ilerleme kaydedilmeyecek.');
+else if (isLocalUser(user)) toast.show(`Hoş geldin, ${playerName}! Bu cihazda oynuyorsun: ilerlemen bu tarayıcıda saklanır.`);
 else toast.show(`Hoş geldin, ${playerName}!`);
 
 // --- Oyun -----------------------------------------------------------------------------------

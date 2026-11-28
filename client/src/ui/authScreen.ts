@@ -45,9 +45,9 @@ const INPUT =
 
 /**
  * Giriş ekranı: yalnızca büyücü adı ve şifre. Ad yeniyse hesap kendiliğinden açılır, varsa şifreyle girilir.
- * Kayıt formu ve kayıtsız oyun yoktur; ilerleme her zaman hesaba kaydedilir.
+ * Kayıt formu yoktur. Sunucuya ulaşılamazsa (`offline` verildiyse) "Bu cihazda oyna" çıkar: aynı ad ve şifreyle tarayıcıda hesap.
  */
-export function showAuthScreen(api: EnterApi): Promise<ApiUser> {
+export function showAuthScreen(api: EnterApi, offline?: EnterApi, serverDown = false): Promise<ApiUser> {
   const root = document.createElement('div');
   // Kaydırılabilir kap: dokunmatik kilidi (data-scrollable) ve pan-y ile telefonda form kaydırılır
   root.setAttribute('data-scrollable', '');
@@ -69,6 +69,10 @@ export function showAuthScreen(api: EnterApi): Promise<ApiUser> {
         <p class="text-xs text-slate-500">Ad: 3-20 karakter, harf, rakam ve _. Şifre: en az ${PASSWORD_MIN} karakter.</p>
         <p data-error role="alert" class="min-h-[1.25rem] text-sm text-red-400 select-text"></p>
         <button type="submit" class="rounded-lg bg-amber-300 px-4 py-3 text-lg font-bold text-slate-900 disabled:opacity-50">Oyuna gir</button>
+        <div data-offline class="hidden flex-col gap-2 rounded-lg bg-slate-900 p-3 ring-1 ring-sky-400/40">
+          <p class="text-sm text-slate-300">Oyun sunucusuna şu an ulaşılamıyor. İstersen <b class="text-sky-200">bu cihazda</b> oynayabilirsin: ilerlemen bu tarayıcıda saklanır, başka cihaza geçmez.</p>
+          <button type="button" data-offline-btn class="rounded-lg bg-sky-300 px-4 py-3 text-lg font-bold text-slate-900 disabled:opacity-50">Bu cihazda oyna</button>
+        </div>
       </form>
       <a href="${DORUKPLAYS_URL}" class="text-center text-sm text-amber-200/80 hover:text-amber-200">← dorukplays'e dön</a>
     </div>`;
@@ -78,8 +82,35 @@ export function showAuthScreen(api: EnterApi): Promise<ApiUser> {
   const errorEl = root.querySelector<HTMLElement>('[data-error]')!;
   const submitEl = root.querySelector<HTMLButtonElement>('[type=submit]')!;
   root.querySelector<HTMLInputElement>('[name=username]')!.focus();
+  const offlineBox = root.querySelector<HTMLElement>('[data-offline]')!;
+  const offlineBtn = root.querySelector<HTMLButtonElement>('[data-offline-btn]')!;
+  const showOffline = (): void => {
+    if (!offline) return;
+    offlineBox.classList.remove('hidden');
+    offlineBox.classList.add('flex');
+  };
+  if (serverDown) showOffline();
 
   return new Promise((resolve) => {
+    offlineBtn.addEventListener('click', async () => {
+      if (!offline) return;
+      const data = Object.fromEntries(new FormData(formEl)) as Record<string, string>;
+      const problem = checkEntry(data.username ?? '', data.password ?? '');
+      if (problem) {
+        errorEl.textContent = problem;
+        return;
+      }
+      offlineBtn.disabled = true;
+      errorEl.textContent = '';
+      try {
+        const { user } = await enterWithName(offline, data.username, data.password);
+        root.remove();
+        resolve(user);
+      } catch (err) {
+        errorEl.textContent = err instanceof ApiError ? err.message : 'Beklenmeyen bir hata oluştu. Tekrar dene.';
+        offlineBtn.disabled = false;
+      }
+    });
     formEl.addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(formEl)) as Record<string, string>;
@@ -97,6 +128,7 @@ export function showAuthScreen(api: EnterApi): Promise<ApiUser> {
         resolve(user);
       } catch (err) {
         errorEl.textContent = err instanceof ApiError ? err.message : 'Beklenmeyen bir hata oluştu. Tekrar dene.';
+        if (err instanceof ApiError && err.code === 'NETWORK') showOffline();
         submitEl.disabled = false;
         submitEl.textContent = 'Oyuna gir';
       }
