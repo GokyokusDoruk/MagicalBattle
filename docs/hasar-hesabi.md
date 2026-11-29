@@ -12,8 +12,9 @@ Her büyücünün bir **silüeti** vardır: eklemli bir **kukla** (gövde, boyun
   Kukla tuvalin dışına taşamaz (`boundsFor`, `clampPose`).
 - **Savunan yerini ve duruşunu seçer:** her saldırıdan önce "Yerini seç" ekranında (7 sn, `ui/positionPicker.ts`) silüetini sürükler,
   "🎭 Duruş" ile kollarını, bacaklarını ve başını başka yere alır. Kendi başını parlak bir halkayla görür. Botlar rastgele seçer.
-- **Saldıran ne görür:** yalnızca **Kolay** seviyede rakibin kuklasını bulanık, tek renk bir gölge olarak görür (baş elden ayırt edilmez).
-  **Normal ve Zor**'da silüeti hiç görmez: rakibin nerede durduğunu tahmin edip çizer. Botlar da öyle (Kolay'da gövdeye nişan, diğerlerinde körlemesine).
+- **Saldıran ne görür:** oyuncu **her seviyede** rakibin kuklasını bulanık, tek renk bir gölge olarak görür (baş elden ayırt edilmez).
+  Botlar eskisi gibi: Kolay'da gövdeye nişan alır, Normal ve Zor'da körlemesine çizer (denge aynen kalır).
+- **Silüet kalınlığı:** gövde, boyun, kollar, bacaklar ve uçlar %25 kalın (`PUPPET_THICKNESS`). Silüet daha çok alan kaplar, boyu tuvale sığar.
 - Seçim yapılmayan simülasyonlarda sıradaki hazır duruş kullanılır (`targetPoseFor`).
 
 ## Adımlar

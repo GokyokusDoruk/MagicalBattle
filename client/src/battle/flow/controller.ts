@@ -245,8 +245,9 @@ export async function runBattle(engine: BattleEngine, io: BattleIO, options: Run
     const suggested = targetPoseFor(engine.cycle, action.attacker);
     const target = io.choosePosition ? clampPose(await io.choosePosition(action.defender, suggested, engine)) : suggested;
     if (options.signal?.aborted) return engine.winner;
-    // Saldıran silüeti yalnızca kolay görüşte (savunan da saldırıyı görür) görür; Normal ve Zor'da körlemesine çizer
-    let attack = await io.draw(action.attacker, 'attack', undefined, Math.max(1, attackSec - attackChill), { specialShape, areaCapacity: attackArea, ...(showGhost ? { target } : {}), ...(scars > 0 || shake > 0 ? { scars, shake } : {}) });
+    // Oyuncu rakibin silüetini her seviyede görür. Bot yalnızca kolay görüşte silüete nişan alır (Normal ve Zor'da tahmin eder; denge aynen kalır).
+    const attackerSees = attacker.control === 'human' || showGhost;
+    let attack = await io.draw(action.attacker, 'attack', undefined, Math.max(1, attackSec - attackChill), { specialShape, areaCapacity: attackArea, ...(attackerSees ? { target } : {}), ...(scars > 0 || shake > 0 ? { scars, shake } : {}) });
     // Yara izi ve sarsıntı botun saldırı çizimini bozar (insanda yalnızca görüş engelidir): büyü kayar, titrer, boşluklar kalır
     if (attacker.control === 'bot') attack = degradeDrawing(attack, attackDegrade({ scars, shake }), random);
     if (attackChill > 0 && attacker.control === 'bot' && attack.validity.valid) {

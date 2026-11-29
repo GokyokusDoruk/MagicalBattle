@@ -13,11 +13,16 @@ import type { Element } from '../battle/damage/elements';
 /** Nadirlik ağırlıkları (Sıradan → Efsanevi): her basamakta yaklaşık yarıdan fazla düşer */
 export const RARITY_WEIGHTS: Readonly<Record<Rarity, number>> = { 1: 60, 2: 25, 3: 10, 4: 3.5, 5: 1.2, 6: 0.3 };
 
-/** Temel düşme şansları (zorluk ve ahlak çarpanları öncesi). Para ve XP her zaman düşer. */
-export const DROP_CHANCE = { goods: 0.6, goodsBonus: 0.6, gear: 0.14, wand: 0.07 } as const;
+/** Ekipmanın her savaşta düşme şansına eklenen pay: +%5 (0.14 → 0.19) */
+export const GEAR_DROP_BONUS = 0.05;
 
-/** Bir savaştan düşebilecek en çok ekipman + asa sayısı, ve ikinci parçanın şansının ilkine oranı */
-export const MAX_PIECES = 2;
+/** Temel düşme şansları (zorluk ve ahlak çarpanları öncesi). Para, XP ve ticari mal her galibiyette düşer. */
+export const DROP_CHANCE = { goods: 1, goodsBonus: 0.6, gear: 0.14 + GEAR_DROP_BONUS, wand: 0.07 } as const;
+
+/** Bir savaştan en çok 3 ekipman ve 1 asa düşer */
+export const MAX_GEAR_PIECES = 3;
+export const MAX_WAND_PIECES = 1;
+/** Ekipmanda ikinci ve üçüncü parçanın şansının ilkine oranı */
 export const SECOND_PIECE = 0.25;
 
 /** Her kademenin yüksek nadirliklere verdiği ek ağırlık çarpanı (nadirlik-1 kuvveti) */
@@ -78,7 +83,7 @@ export interface LootOptions {
 
 /**
  * Bir düşmanın ganimetini zarlar. Her zaman **para ve XP** (zorluğa göre çarpılır). Şansla: **ticari mal**, **ekipman**
- * ve **asa**; ekipman ve asada en çok **2 parça** düşer (iki ekipman, iki asa ya da biri biri). `dropRate` ahlak yolundan
+ * ve **asa**; bir savaştan en çok **3 ekipman** ve **1 asa** düşer (nadirlik oranları aynen). `dropRate` ahlak yolundan
  * ve ateş asasından gelen çarpandır; tüm şansları (üst sınır %100) çarpar. `playerLevel` eşya seviyesinin üst sınırını belirler.
  */
 export function rollLoot(element: Element, tier: Tier, playerLevel: number, dropRate: number, rand: () => number, options: LootOptions = {}): LootResult {
@@ -90,33 +95,30 @@ export function rollLoot(element: Element, tier: Tier, playerLevel: number, drop
   const wands: Record<string, number> = {};
   const goodOf = (el: Element): string => ENEMY_KINDS[el].material;
 
-  // Ticari mal: çoğunlukla düşmanın elementinin malı; yüksek kademede daha çok
+  // Ticari mal: her galibiyette kesin düşer; çoğunlukla düşmanın elementinin malı, yüksek kademede daha çok
   if (rand() < chance(DROP_CHANCE.goods)) {
     const el = rand() < 0.6 ? element : pick(ELEMENTS);
     add(items, goodOf(el), 1 + (tier >= 3 ? 1 : 0) + (rand() < 0.3 ? 1 : 0));
   }
   if (options.goodsBonus && rand() < chance(DROP_CHANCE.goodsBonus)) add(items, goodOf(pick(ELEMENTS)), 1 + Math.floor(rand() * 2));
 
-  // Ekipman ve asa: her biri için ilk parça `şans`, ikinci parça onun dörtte biri; toplam MAX_PIECES ile sınırlı
-  type Piece = { kind: 'gear' | 'wand'; id: string; rarity: Rarity };
-  const pieces: Piece[] = [];
+  // Ekipman: ilk parça `şans`, ikinci ve üçüncü onun dörtte biri (en çok 3). Asa: tek zar (en çok 1).
   const gearCap = Math.min(MAX_GEAR_LEVEL, Math.max(1, Math.floor(playerLevel)) + 2);
   const wandCap = Math.min(MAX_WAND_LEVEL, Math.max(1, Math.floor(playerLevel)) + 2);
-  for (let n = 0; n < 2; n++) {
+  for (let n = 0; n < MAX_GEAR_PIECES; n++) {
     if (rand() < chance(DROP_CHANCE.gear) * (n === 0 ? 1 : SECOND_PIECE)) {
       const el = rand() < 0.6 ? element : pick(ELEMENTS);
       const rarity = rollRarity(rand, tier);
-      pieces.push({ kind: 'gear', rarity, id: equipmentId(pick(GEAR_SLOT_LIST), el, rarity, 1 + Math.floor(rand() * gearCap)) });
-    }
-    if (rand() < chance(DROP_CHANCE.wand) * (n === 0 ? 1 : SECOND_PIECE)) {
-      const el = rand() < 0.6 ? element : pick(ELEMENTS);
-      const rarity = rollRarity(rand, tier);
-      pieces.push({ kind: 'wand', rarity, id: makeWand({ element: el, role: pick(ROLES), rarity, level: 1 + Math.floor(rand() * wandCap) }).id });
+      add(items, equipmentId(pick(GEAR_SLOT_LIST), el, rarity, 1 + Math.floor(rand() * gearCap)));
     }
   }
-  // En nadir parçalar kalır
-  pieces.sort((a, b) => b.rarity - a.rarity);
-  for (const p of pieces.slice(0, MAX_PIECES)) add(p.kind === 'gear' ? items : wands, p.id);
+  for (let n = 0; n < MAX_WAND_PIECES; n++) {
+    if (rand() < chance(DROP_CHANCE.wand)) {
+      const el = rand() < 0.6 ? element : pick(ELEMENTS);
+      const rarity = rollRarity(rand, tier);
+      add(wands, makeWand({ element: el, role: pick(ROLES), rarity, level: 1 + Math.floor(rand() * wandCap) }).id);
+    }
+  }
 
   return { money: Math.round(stats.money * diff), xp: Math.round(stats.xp * diff), items, wands };
 }

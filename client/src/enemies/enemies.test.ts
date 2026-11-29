@@ -11,7 +11,7 @@ import { WandInventory } from '../wands/inventory';
 import { parseWandId } from '../wands/catalog';
 import { applyLoot } from './applyLoot';
 import { ENEMY_KINDS, TIERS, enemyFighters, enemyStats } from './catalog';
-import { DROP_CHANCE, RARITY_WEIGHTS, rarityOdds, rollLoot } from './loot';
+import { DROP_CHANCE, RARITY_WEIGHTS, SECOND_PIECE, rarityOdds, rollLoot } from './loot';
 import { ENEMY_COUNT, EnemyBoard, generateEnemySpots, tierAt } from './spots';
 
 describe('düşman sayıları', () => {
@@ -75,7 +75,8 @@ describe('ganimet', () => {
     };
     const base = count(1);
     const dark = count(1.3);
-    expect(base.gear / base.fights).toBeCloseTo(DROP_CHANCE.gear, 1);
+    // İlk parça DROP_CHANCE.gear, ikinci ve üçüncü onun dörtte biri: savaş başına beklenen ≈ gear × (1 + 2 × 0.25)
+    expect(base.gear / base.fights).toBeCloseTo(DROP_CHANCE.gear * (1 + 2 * SECOND_PIECE), 1);
     expect(base.epic / base.gear).toBeLessThan(0.15);
     expect(base.epic).toBeGreaterThan(0);
     expect(dark.gear).toBeGreaterThan(base.gear * 1.15);
@@ -178,7 +179,7 @@ describe('kademe dağılımı', () => {
   });
 });
 
-import { MAX_PIECES, difficultyMultiplier } from './loot';
+import { MAX_GEAR_PIECES, MAX_WAND_PIECES, difficultyMultiplier } from './loot';
 import { isTradeGood } from '../economy/trade';
 
 describe('ganimet v2', () => {
@@ -209,23 +210,21 @@ describe('ganimet v2', () => {
     }
   });
 
-  it('bir savaştan en çok 2 parça (ekipman + asa) düşer; ikisi de görülür', () => {
+  it('bir savaştan en çok 3 ekipman ve 1 asa düşer; 3 ekipman da görülür', () => {
     const rand = mulberry32(21);
-    let two = 0;
-    let twoGear = 0;
-    let twoWand = 0;
+    let threeGear = 0;
+    let gearAndWand = 0;
     for (let i = 0; i < 40000; i++) {
       const l = rollLoot('air', 4, 5, 1.6, rand);
       const gear = Object.entries(l.items).filter(([id]) => parseEquipmentId(id) !== null).reduce((n, [, c]) => n + c, 0);
       const wands = Object.values(l.wands).reduce((a, b) => a + b, 0);
-      expect(gear + wands).toBeLessThanOrEqual(MAX_PIECES);
-      if (gear + wands === 2) two++;
-      if (gear === 2) twoGear++;
-      if (wands === 2) twoWand++;
+      expect(gear).toBeLessThanOrEqual(MAX_GEAR_PIECES);
+      expect(wands).toBeLessThanOrEqual(MAX_WAND_PIECES);
+      if (gear === 3) threeGear++;
+      if (gear > 0 && wands > 0) gearAndWand++;
     }
-    expect(two).toBeGreaterThan(0);
-    expect(twoGear).toBeGreaterThan(0);
-    expect(twoWand).toBeGreaterThan(0);
+    expect(threeGear).toBeGreaterThan(0);
+    expect(gearAndWand).toBeGreaterThan(0);
   });
 
   it('maden bonusu daha çok ticari mal getirir', () => {

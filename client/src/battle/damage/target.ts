@@ -31,23 +31,26 @@ export const GRAZE_DISTANCE = Math.round(LOGICAL_SIZE * 0.0625);
 /** Sabit ölçek: kukla hep aynı büyüklükte */
 export const TARGET_SCALE = 1.15;
 
+/** Silüetin kalınlığı: gövde, boyun, kollar, bacaklar ve uçlar bu kadar kalın (+%25: silüet daha çok alan kaplar, boyu tuvale sığar) */
+export const PUPPET_THICKNESS = 1.25;
+
 /** Kukla ölçüleri (ölçek 1, mantıksal birim) */
 export const PUPPET = {
   torsoHalf: 30,
-  torsoR: 17,
+  torsoR: 17 * PUPPET_THICKNESS,
   neckLen: 18,
-  neckR: 7,
+  neckR: 7 * PUPPET_THICKNESS,
   /** Baş, eller ve ayaklar aynı yarıçapta */
-  endR: 15,
+  endR: 15 * PUPPET_THICKNESS,
   shoulderX: 15,
   shoulderY: -24,
   upperArm: 34,
   foreArm: 30,
-  armR: 8,
+  armR: 8 * PUPPET_THICKNESS,
   hipX: 10,
   upperLeg: 38,
   lowerLeg: 34,
-  legR: 10,
+  legR: 10 * PUPPET_THICKNESS,
 } as const;
 
 /** Kukla duruşu: açılar derece, 0 aşağıyı gösterir, artı yön aşağıdan sağa doğru */

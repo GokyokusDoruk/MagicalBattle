@@ -86,7 +86,7 @@ export interface WorldContext {
 
 /** Açık dünya: harita, oyuncu hareketi, çarpışma, kamera, kapılar ve ana görev işaretleri. */
 export class WorldScene extends Phaser.Scene {
-  private player!: Phaser.GameObjects.Image;
+  private player!: Phaser.GameObjects.Sprite;
   /** Karakterin asası: yürürken aşağı yukarı sallanır, dururken hafifçe salınır */
   private staff!: Phaser.GameObjects.Image;
   private pos = { x: 0, y: 0 };
@@ -151,7 +151,7 @@ export class WorldScene extends Phaser.Scene {
     this.cityTracker = new CityEntryTracker(cityAt(map.locations, start.x, start.y));
     this.locationTracker = new CityEntryTracker(locationAt(map.locations, start.x, start.y));
     this.currentLocation = locationAt(map.locations, start.x, start.y);
-    this.player = this.add.image(this.pos.x, this.pos.y, PLAYER_KEY).setOrigin(0.5, 0.5).setDepth(10);
+    this.player = this.add.sprite(this.pos.x, this.pos.y, PLAYER_KEY).setOrigin(0.5, 0.5).setDepth(10);
     this.staff = this.add.image(this.pos.x, this.pos.y, STAFF_KEY).setOrigin(0.5, 1).setDepth(10.5);
     this.placeStaff(0);
     // Gerçek büyücü modelinden çekilmiş görseller hazır olunca eski çizimlerin yerini alır
@@ -330,7 +330,15 @@ export class WorldScene extends Phaser.Scene {
   private gearCheck = 0;
   private heroSeq = 0;
 
-  /** Faz 7: karakter görseli kuşandıklarıyla (KayKit Mage); ekipman değişince yeniden çizilir. */
+  /** Yürüme sayfası hazırsa anahtarı (`hero-walk-N`); yoksa null (eski tek görsel) */
+  private walkKey: string | null = null;
+  /** Son hareketten beri geçen süre (ms): adımlar arasında animasyon kesilmesin */
+  private idleFor = 0;
+
+  /**
+   * Faz 7: karakter görseli kuşandıklarıyla (KayKit Mage); ekipman değişince yeniden çizilir.
+   * Haritada yürürken modelin yürüme animasyonu oynar: önden, arkadan ve yandan 8 kare (sola giderken yan görünüm aynalanır).
+   */
   private async refreshPlayerSprite(): Promise<void> {
     const gear = this.ctx.heroGear?.() ?? {};
     const key = JSON.stringify(gear);
@@ -338,16 +346,56 @@ export class WorldScene extends Phaser.Scene {
     this.heroKey = key;
     const seq = ++this.heroSeq;
     try {
-      const { renderHeroSprite } = await import('../battle/arena/heroPortrait');
-      const canvas = await renderHeroSprite(gear);
+      const { renderHeroWalkSheet, WALK_VIEWS, WALK_FRAMES } = await import('../battle/arena/heroPortrait');
+      const px = 96;
+      const sheet = await renderHeroWalkSheet(gear, px);
       if (!this.sys.isActive() || seq !== this.heroSeq) return;
-      const tex = `player-model-${seq}`;
-      this.textures.addCanvas(tex, canvas)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      const tex = `hero-walk-${seq}`;
+      const texture = this.textures.addCanvas(tex, sheet);
+      if (!texture) return;
+      texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      WALK_VIEWS.forEach((view, row) => {
+        for (let col = 0; col <= WALK_FRAMES; col++) texture.add(`${view}-${col}`, 0, col * px, row * px, px, px);
+        this.anims.create({
+          key: `${tex}-${view}`,
+          frames: Array.from({ length: WALK_FRAMES }, (_, col) => ({ key: tex, frame: `${view}-${col}` })),
+          frameRate: 12,
+          repeat: -1,
+        });
+      });
+      const old = this.walkKey;
+      this.walkKey = tex;
       const size = TILE_SIZE * 1.25;
-      this.player.setTexture(tex).setDisplaySize(size, size);
+      this.player.anims.stop();
+      this.player.setTexture(tex, `down-${WALK_FRAMES}`).setDisplaySize(size, size);
+      this.walkFrames = WALK_FRAMES;
       this.staff.setVisible(false);
+      if (old) {
+        for (const view of WALK_VIEWS) this.anims.remove(`${old}-${view}`);
+        this.textures.remove(old);
+      }
     } catch {
-      // eski görsel kalır
+      // Görseller yüklenemedi: eski çizimler kalır
+    }
+  }
+
+  private walkFrames = 8;
+
+  /** Yürürken yöne göre yürüme animasyonu, dururken o yönün duruş karesi */
+  private animatePlayer(delta: number): void {
+    if (!this.walkKey) return;
+    const facing = this.mover.facing;
+    const view = facing === 'up' ? 'up' : facing === 'down' ? 'down' : 'side';
+    // Yan görünüm sağa bakar; sola giderken aynalanır
+    this.player.setFlipX(facing === 'left');
+    this.idleFor = this.mover.moving ? 0 : this.idleFor + delta;
+    const walking = this.idleFor < 120;
+    const animKey = `${this.walkKey}-${view}`;
+    if (walking) {
+      if (this.player.anims.currentAnim?.key !== animKey || !this.player.anims.isPlaying) this.player.anims.play(animKey, true);
+    } else if (this.player.anims.isPlaying || this.player.frame.name !== `${view}-${this.walkFrames}`) {
+      this.player.anims.stop();
+      this.player.setFrame(`${view}-${this.walkFrames}`);
     }
   }
 
@@ -391,7 +439,8 @@ export class WorldScene extends Phaser.Scene {
     this.mover.update(delta, this.ctx.getAxis(), this.ctx.getSpeedMultiplier?.() ?? 1);
     this.pos = this.mover.position();
     this.player.setPosition(this.pos.x, this.pos.y);
-    if (this.mover.facing === 'left') this.player.setFlipX(true);
+    if (this.walkKey) this.animatePlayer(delta);
+    else if (this.mover.facing === 'left') this.player.setFlipX(true);
     else if (this.mover.facing === 'right') this.player.setFlipX(false);
   }
 
@@ -458,7 +507,12 @@ export class WorldScene extends Phaser.Scene {
       const y = spot.tileY * TILE_SIZE + TILE_SIZE / 2;
       // Büyücü tam bir karoyu doldurur (Faz 1); kademe adının renginden ve yazısından anlaşılır
       const sprite = this.add.image(x, y, enemyKey(spot.element)).setOrigin(0.5, 0.5).setDepth(6).setDisplaySize(TILE_SIZE * (34 / 44), TILE_SIZE);
-      this.tweens.add({ targets: sprite, y: y - 1.5, duration: 600 + (spot.tileX % 4) * 90, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      // Kendi karosunda aşağı yukarı gezinir (karodan çıkmaz); her düşman farklı hızda ve evrede, adımda hafifçe sekerek
+      const span = TILE_SIZE * 0.22;
+      const phase = ((spot.tileX * 7 + spot.tileY * 13) % 10) / 10;
+      sprite.y = y - span / 2 + span * phase;
+      this.tweens.add({ targets: sprite, y: { from: y - span / 2, to: y + span / 2 }, duration: 1300 + ((spot.tileX + spot.tileY) % 5) * 180, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: phase * 600 });
+      this.tweens.add({ targets: sprite, angle: { from: -4, to: 4 }, duration: 260 + (spot.tileY % 3) * 30, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.enemySprites.set(spot.id, sprite);
       const label = this.add
         .text(x, y - 30, enemyTitle(spot.element, spot.tier), { fontFamily: 'system-ui, sans-serif', fontSize: '10px', color: ENEMY_LABEL_COLORS[spot.element], stroke: '#000000', strokeThickness: 3 })

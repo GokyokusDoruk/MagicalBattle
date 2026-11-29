@@ -16,15 +16,16 @@ Kod: `client/src/enemies/loot.ts` (düşman ve maden ganimeti), `enemies/chests.
 ## Düşman ganimeti
 
 - **Kesin:** bölgenin para birimi ve XP. Miktar **zorluğa göre** çarpılır (aşağıda).
-- **Şansla:** ticari mal, ekipman, asa. **Can iksiri artık düşmez** (han ve tüccardan alınır).
+- **Her galibiyette:** para, XP ve **ticari mal** (kesin). Boss galibiyetinde de ticari mal, ekipman ve asa zarı atılır.
+- **Şansla:** ekipman, asa. **Can iksiri artık düşmez** (han ve tüccardan alınır).
 
 | Parça | Temel şans |
 |---|---|
-| Ticari mal (çoğu zaman düşmanın elementinin malı; 1-3 adet, kademe 3+ ise daha çok) | %60 |
-| Ekipman (yuva rastgele, %60 düşmanın elementinden) | %14 (ikinci parça %3,5) |
-| Asa | %7 (ikinci parça %1,75) |
+| Ticari mal (çoğu zaman düşmanın elementinin malı; 1-3 adet, kademe 3+ ise daha çok) | kesin |
+| Ekipman (yuva rastgele, %60 düşmanın elementinden) | %19 (eski %14 + %5; ikinci ve üçüncü parça %4,75) |
+| Asa | %7 (tek parça) |
 
-- **En çok 2 parça** (ekipman + asa): iki ekipman, iki asa ya da biri biri. Fazlası atılır, en nadir parçalar kalır.
+- **En çok 3 ekipman ve 1 asa** düşer. Nadirlik oranları aynen kalır.
 - **Nadirlik arttıkça şans azalır** (ağırlıklar 60, 25, 10, 3.5, 1.2, 0.3); yüksek kademede yüksek nadirlik biraz artar.
 - **Zorluk çarpanı** = `0.7 + 0.3 × (düşman seviyesi / oyuncu seviyesi)`, 0.7 ile 1.6 arasında. Eşit seviyede ×1, düşman iki kat güçlüyse ×1.3, yarısı kadarsa ×0.85. Para, XP ve bütün eşya şanslarını çarpar: zor savaş daha çok, kolay savaş daha az verir.
 - **Ahlak yolu** (karanlıkta ×1.1-1.3) ve ileride ateş asası (+%10) şansları çarpar.
