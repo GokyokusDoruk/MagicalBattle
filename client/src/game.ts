@@ -45,6 +45,7 @@ import { chestLootHint, enemyLootHint, mineLootHint } from './enemies/lootPrevie
 import { showLootPanel, type LootView } from './ui/lootPanel';
 import { enemyStats } from './enemies/catalog';
 import { rollLoot } from './enemies/loot';
+import type { Element } from './battle/damage/elements';
 import { applyLoot } from './enemies/applyLoot';
 import { mulberry32 } from './world/rng';
 import { WandUi } from './ui/wandUi';
@@ -731,10 +732,14 @@ async function playChapter(chapter: number): Promise<void> {
       // Boss ödülü, bölümün şehrinin/köyünün para biriminde
       const bossLoc = LOCATIONS.find((l) => l.chapter === chapter);
       const bossCurrency = bossLoc ? cityCurrency(bossLoc.id) : 'kor';
-      hero.addMoney(bossCurrency, boss.reward.money);
-      const levels = hero.addXp(boss.reward.xp);
-      toast.show(`${boss.title} yenildi! +${boss.reward.money} ${CURRENCY_NAMES[bossCurrency]}, +${boss.reward.xp} XP`);
+      // Her galibiyette ganimet: para + XP (boss ödülü) + ticari mal + şansla ekipman ve asa (boss'un elementinden, en yüksek kademe)
+      const bossEls = boss.foes[0]?.elements ?? {};
+      const bossEl = (Object.entries(bossEls).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as Element | undefined) ?? 'fire';
+      const bossDrop = rollLoot(bossEl, 4, hero.level, lootDropRate(), lootRand);
+      const bossLoot = applyLoot({ ...bossDrop, money: boss.reward.money, xp: boss.reward.xp }, hero, wands, ground, Math.floor(debug.player.x / TILE_SIZE), Math.floor(debug.player.y / TILE_SIZE), bossCurrency);
+      const levels = bossLoot.levelsGained;
       sfx.play('victory');
+      await showLootPanel(document.body, lootView(`${boss.title} yenildi`, bossLoot));
       if (levels > 0) window.setTimeout(() => toast.show(`Seviye atladın! Seviye ${hero.level}. Yetenek puanın: ${skillTree.pointsFree} (K)`), 2800);
       setDirty(true);
       handleCompletions(sideQuests.onEvent({ type: 'battleWon' }));

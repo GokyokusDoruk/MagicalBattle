@@ -83,7 +83,8 @@ export class SpellVisual {
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.fillMaterial ??= new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    // Dolu alan büyünün kendisi: tam boyalı, opak yüzey (Faz 6 düzeltmesi)
+    this.fillMaterial ??= new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
     this.fill = new THREE.Mesh(geo, this.fillMaterial);
     this.group.add(this.fill);
   }
@@ -120,7 +121,7 @@ export class SpellVisual {
     const o = Math.min(1, Math.max(0, v));
     this.coreMaterial.opacity = o;
     this.glowMaterial.opacity = GLOW_OPACITY * o;
-    if (this.fillMaterial) this.fillMaterial.opacity = 0.45 * o;
+    if (this.fillMaterial) this.fillMaterial.opacity = 0.88 * o;
   }
 
   dispose(): void {

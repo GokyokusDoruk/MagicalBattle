@@ -27,7 +27,7 @@ describe('ganimet önizlemesi', () => {
 
   it('metinlerde para birimi ve yüzdeler yazar', () => {
     const t = enemyLootHint('earth', 3, 9, 1, 'Tunç');
-    expect(t).toMatch(/^Kazanırsan: \d+ Tunç, \d+ XP · ticari mal %\d+ · ekipman %\d+ · asa %\d+$/);
+    expect(t).toMatch(/^Kazanırsan: \d+ Tunç, \d+ XP · ticari mal kesin · ekipman %\d+ · asa %\d+$/);
     const mine = mineLootHint(
       [1, 2, 3].map((i) => ({ id: `m${i}`, element: 'fire' as const, tier: 2 as const, tileX: 0, tileY: 0 })),
       5,

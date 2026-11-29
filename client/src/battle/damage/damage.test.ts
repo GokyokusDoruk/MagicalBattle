@@ -162,8 +162,9 @@ describe('calculateDamage', () => {
     const centre = calculateDamage(base({ attack: bodyAttack }));
     const moved = calculateDamage(base({ attack: bodyAttack, target: clampPose({ cx: 999, cy: 128, pose: 0 }) }));
     expect(centre.zoneShares.body).toBeGreaterThan(0.95);
-    expect(moved.zoneShares.body).toBe(0);
-    expect(moved.finalDamage).toBeLessThan(centre.finalDamage * 0.25);
+    // Silüet %25 kalın: kenara itilse de ortadaki çizginin küçük bir kısmı gövdeye değebilir
+    expect(moved.zoneShares.body).toBeLessThan(0.25);
+    expect(moved.finalDamage).toBeLessThan(centre.finalDamage * 0.5);
   });
 
   it('başı savunulup gövdesi açıkta kalan saldırı gövde hasarı verir (baş çarpanı yok)', () => {

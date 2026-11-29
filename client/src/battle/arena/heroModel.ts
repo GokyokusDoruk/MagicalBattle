@@ -209,6 +209,12 @@ export async function loadWandModel(look: GearLook, length: number): Promise<{ o
   return { object: mesh, tipY: box.max.y * k + mesh.position.y, dispose: () => m.dispose() };
 }
 
+/** Haritada yürüme animasyonu için Mage dosyasındaki yürüme klibi (KayKit Walking_A) */
+export async function heroWalkClip(): Promise<THREE.AnimationClip | undefined> {
+  const base = await loadKay('mage');
+  return base.animations.find((c) => c.name === 'Walking_A');
+}
+
 async function createHero(gear: HeroGear): Promise<ModelInstance> {
   const base = await loadKay('mage');
   const root = cloneSkinned(base.scene);

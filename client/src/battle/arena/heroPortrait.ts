@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createAppearance, type HeroGear } from './heroModel';
+import { createAppearance, heroWalkClip, type HeroGear } from './heroModel';
 
 /**
  * Faz 7: karakter ekranı için 3D: portre (sol üstteki yuvarlak resim) ve kendi etrafında dönen büyücü görüntüleyici.
@@ -124,6 +124,60 @@ export async function renderHeroSprite(gear: HeroGear, px = 96): Promise<HTMLCan
     out.width = px;
     out.height = px;
     out.getContext('2d')!.drawImage(r.domElement, 0, 0);
+    return out;
+  } finally {
+    m.dispose();
+  }
+}
+
+/** Yürüme sayfasının satırları: önden (aşağı yürür), arkadan (yukarı), yandan (sağa; sola aynası) */
+export const WALK_VIEWS = ['down', 'up', 'side'] as const;
+export type WalkView = (typeof WALK_VIEWS)[number];
+/** Her satırda yürüme karesi sayısı; son sütun duruş karesidir */
+export const WALK_FRAMES = 8;
+
+/**
+ * Haritada yürüyen karakter: kuşandıklarıyla, üç yönden (önden, arkadan, yandan) yürüme kareleri ve duruş karesi tek bir sayfada.
+ * Satır = yön (`WALK_VIEWS`), sütun 0..WALK_FRAMES-1 yürüme, WALK_FRAMES duruş. Her kare `px`×`px`, şeffaf zemin.
+ */
+export async function renderHeroWalkSheet(gear: HeroGear, px = 96): Promise<HTMLCanvasElement> {
+  const m = await createAppearance({ kind: 'hero', gear });
+  const clip = await heroWalkClip();
+  try {
+    portraitRenderer ??= new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    const r = portraitRenderer;
+    r.setPixelRatio(1);
+    r.setSize(px, px, false);
+    r.setClearColor(0x000000, 0);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene();
+    lights(scene);
+    scene.add(m.root);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    cam.position.set(0, 2.9, 5.6);
+    cam.lookAt(0, 1.45, 0);
+    const out = document.createElement('canvas');
+    out.width = px * (WALK_FRAMES + 1);
+    out.height = px * WALK_VIEWS.length;
+    const g = out.getContext('2d')!;
+    const idle = m.actions.get('idle');
+    const walk = clip ? m.mixer.clipAction(clip) : null;
+    const yaw: Record<WalkView, number> = { down: 0, up: Math.PI, side: Math.PI / 2 };
+    WALK_VIEWS.forEach((view, row) => {
+      m.root.rotation.y = yaw[view];
+      for (let col = 0; col <= WALK_FRAMES; col++) {
+        m.mixer.stopAllAction();
+        const standing = col === WALK_FRAMES || !walk;
+        const action = standing ? idle : walk;
+        if (action) {
+          action.reset().play();
+          action.time = standing ? 0.4 : (col / WALK_FRAMES) * walk!.getClip().duration;
+          m.mixer.update(0);
+        }
+        r.render(scene, cam);
+        g.drawImage(r.domElement, col * px, row * px);
+      }
+    });
     return out;
   } finally {
     m.dispose();

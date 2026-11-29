@@ -47,7 +47,7 @@ export interface EnemyStats {
 export const ENEMY_TUNING: Readonly<Record<Tier, { hp: number; power: number }>> = {
   1: { hp: 1.5, power: 1.3 },
   2: { hp: 1.6, power: 1.35 },
-  3: { hp: 1.75, power: 1.45 },
+  3: { hp: 1.75, power: 1.48 },
   4: { hp: 1.9, power: 1.55 },
 };
 

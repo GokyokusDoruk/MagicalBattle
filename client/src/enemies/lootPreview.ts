@@ -28,7 +28,7 @@ export function dropOdds(element: Element, tier: Tier, playerLevel: number, drop
   return { money: Math.round(s.money * diff), xp: Math.round(s.xp * diff), goods: chance(DROP_CHANCE.goods), gear: chance(DROP_CHANCE.gear), wand: chance(DROP_CHANCE.wand) };
 }
 
-const oddsText = (o: Pick<DropOdds, 'goods' | 'gear' | 'wand'>): string => `ticari mal ${pct(o.goods)} · ekipman ${pct(o.gear)} · asa ${pct(o.wand)}`;
+const oddsText = (o: Pick<DropOdds, 'goods' | 'gear' | 'wand'>): string => `ticari mal ${o.goods >= 1 ? 'kesin' : pct(o.goods)} · ekipman ${pct(o.gear)} · asa ${pct(o.wand)}`;
 
 /** Dünya düşmanı: "Kazanırsan: 27 Kor, 54 XP · ticari mal %60 · ekipman %14 · asa %7" */
 export function enemyLootHint(element: Element, tier: Tier, playerLevel: number, dropRate: number, currencyName: string): string {

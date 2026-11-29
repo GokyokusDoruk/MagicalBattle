@@ -175,7 +175,7 @@ export class DrawingCanvas {
   private muds: { x: number; y: number; r: number }[] = [];
   private readonly particles = new ElementParticles();
   /** Alan büyüsü önizlemesi (çok sık hesaplanmasın diye ~80 ms'de bir) */
-  private areaPreview: { at: number; strokes: number; points: number; regions: AreaRegion[]; filled: Set<number> } | null = null;
+  private areaPreview: { at: number; strokes: number; points: number; regions: AreaRegion[]; filled: Set<number>; used: number; unfit: boolean } | null = null;
 
   constructor(private readonly options: DrawingCanvasOptions) {
     this.session = new DrawingSession(options);
@@ -388,14 +388,19 @@ export class DrawingCanvas {
     for (const sc of this.scars) drawBurnScar(this.ctx, sc.x * scale, sc.y * scale, SCAR_RADIUS * 1.9 * scale, sc.angle, now, false);
   }
 
-  /** Faz 6: kapalı bölgeler: dolacaklar yeşil, sığmayanlar kırmızı. */
+  /**
+   * Faz 6: kapalı bölgeler. Alan gücüne sığanlar büyünün renginde **tam boyanır** (büyünün kendisi olur); sığmayanlar kırmızı yanıp söner.
+   * Bölgeler toplanır: üç küçük 10 hücrelik bölge 30 hücre harcar; toplam alan gücünü aşan bölge boyanmaz.
+   */
   private drawArea(scale: number, now: number): void {
     const strokes = this.session.liveStrokes;
     const points = strokes.reduce((n, st) => n + st.length, 0);
     const prev = this.areaPreview;
     if (!prev || (now - prev.at > 80 && (prev.points !== points || prev.strokes !== strokes.length))) {
       const plan = areaPlan(buildDensity(strokes), this.options.areaCapacity ?? 0);
-      this.areaPreview = { at: now, strokes: strokes.length, points, regions: plan.regions, filled: new Set(plan.filled) };
+      const filled = new Set(plan.filled);
+      const used = plan.filled.reduce((n, i) => n + plan.regions[i].cells.length, 0);
+      this.areaPreview = { at: now, strokes: strokes.length, points, regions: plan.regions, filled, used, unfit: plan.regions.length > filled.size };
     }
     const { regions, filled } = this.areaPreview!;
     if (regions.length === 0) return;
@@ -403,11 +408,24 @@ export class DrawingCanvas {
     const cell = CELL * scale;
     const pulse = 0.18 + 0.06 * Math.sin(now / 160);
     regions.forEach((r, i) => {
-      ctx.fillStyle = filled.has(i) ? `rgba(74,222,128,${pulse + 0.1})` : `rgba(248,113,113,${pulse})`;
+      const fit = filled.has(i);
       // Tek yol: hücreler birleşik tek bir yüzey olarak boyanır (aralarında çizgi kalmaz)
       ctx.beginPath();
       for (const k of r.cells) ctx.rect((k % GRID) * cell, Math.floor(k / GRID) * cell, cell + 0.6, cell + 0.6);
-      ctx.fill('nonzero');
+      if (fit) {
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = this.options.color;
+        ctx.fill('nonzero');
+        // Hafif parıltı: dolu yüzey canlı dursun
+        ctx.globalAlpha = 0.12 + 0.08 * Math.sin(now / 220);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill('nonzero');
+        ctx.restore();
+      } else {
+        ctx.fillStyle = `rgba(248,113,113,${pulse})`;
+        ctx.fill('nonzero');
+      }
     });
   }
 
@@ -441,6 +459,9 @@ export class DrawingCanvas {
         : this.session.currentPhase === 'finished'
           ? 'Çizim bitti.'
           : `${(remaining / 1000).toFixed(1)} sn`;
-    if (this.options.areaCapacity !== undefined) this.label.textContent += ` · Alan gücü ${this.options.areaCapacity}`;
+    if (this.options.areaCapacity !== undefined) {
+      const used = this.areaPreview?.used ?? 0;
+      this.label.textContent += ` · Alan ${used}/${this.options.areaCapacity}${this.areaPreview?.unfit ? ' (kırmızı sığmıyor)' : ''}`;
+    }
   }
 }
