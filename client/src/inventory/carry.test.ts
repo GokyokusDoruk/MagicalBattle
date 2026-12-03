@@ -55,7 +55,7 @@ describe('katalog: çantalar ve iksirler', () => {
     expect(carry.capacity()).toEqual({ wands: 8, goods: 60, gear: 5 });
     expect(carry.capacityIn(['fire', 'water', 'earth', 'air'])).toEqual({ wands: 8, goods: 60, gear: 5 }); // element yok: şehir bonusu yok
     player.unequip('bag');
-    expect(sellItem(player, 'deri-canta')).toMatchObject({ ok: true, price: 150 });
+    expect(sellItem(player, 'deri-canta')).toMatchObject({ ok: true, price: 120 });
   });
 
   it('başlangıç kapasitesi 3 asa, 20 eşya, 2 kuşanılabilir; çantalar artırır', () => {

@@ -112,6 +112,7 @@ export class WorldScene extends Phaser.Scene {
   private chestSprites = new Map<string, Phaser.GameObjects.Image>();
   private insideChests = new Set<string>();
   private mineSprites = new Map<string, Phaser.GameObjects.Image>();
+  private mineLights = new Map<string, Phaser.GameObjects.GameObject[]>();
   /** Çalılıkta karakterin önüne gelen yaprak katmanı (gerçek çalı görselinin alt kısmı gelince değişir) */
   private bushKey = BUSH_KEY;
   private insideMines = new Set<string>();
@@ -151,6 +152,7 @@ export class WorldScene extends Phaser.Scene {
     this.cityTracker = new CityEntryTracker(cityAt(map.locations, start.x, start.y));
     this.locationTracker = new CityEntryTracker(locationAt(map.locations, start.x, start.y));
     this.currentLocation = locationAt(map.locations, start.x, start.y);
+    this.vis = { ...this.pos };
     this.player = this.add.sprite(this.pos.x, this.pos.y, PLAYER_KEY).setOrigin(0.5, 0.5).setDepth(10);
     this.staff = this.add.image(this.pos.x, this.pos.y, STAFF_KEY).setOrigin(0.5, 1).setDepth(10.5);
     this.placeStaff(0);
@@ -160,7 +162,8 @@ export class WorldScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, map.width * TILE_SIZE, map.height * TILE_SIZE);
-    cam.startFollow(this.player, true, 0.12, 0.12);
+    cam.setRoundPixels(false);
+    cam.startFollow(this.player, false, 0.1, 0.1);
     this.applyZoom();
     this.scale.on('resize', () => this.applyZoom());
   }
@@ -205,6 +208,7 @@ export class WorldScene extends Phaser.Scene {
     if (teleport) {
       this.mover.teleport({ x: Math.floor(teleport.x / TILE_SIZE), y: Math.floor(teleport.y / TILE_SIZE) });
       this.pos = this.mover.position();
+      this.vis = { ...this.pos };
       this.player.setPosition(this.pos.x, this.pos.y);
     }
     this.movePlayer(delta);
@@ -326,6 +330,8 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Karakterin görsel konumu (mantıksal konumu yumuşakça izler) */
+  private vis = { x: 0, y: 0 };
   private heroKey = '';
   private gearCheck = 0;
   private heroSeq = 0;
@@ -417,7 +423,10 @@ export class WorldScene extends Phaser.Scene {
         for (const m of this.ctx.mines ?? []) {
           if (m.element !== el) continue;
           const w = TILE_SIZE * 2.1;
-          this.mineSprites.get(m.id)?.setTexture(key).setDisplaySize(w, (img.height / img.width) * w);
+          const h = (img.height / img.width) * w;
+          const sprite = this.mineSprites.get(m.id);
+          sprite?.setTexture(key).setDisplaySize(w, h);
+          if (sprite) this.addMineLight(m, sprite.x, sprite.y, w, h);
         }
       }
       // Çalı ön katmanı: çalının alt %55'i (karakterin bacakları çalının içinde kalır)
@@ -438,7 +447,11 @@ export class WorldScene extends Phaser.Scene {
   private movePlayer(delta: number): void {
     this.mover.update(delta, this.ctx.getAxis(), this.ctx.getSpeedMultiplier?.() ?? 1);
     this.pos = this.mover.position();
-    this.player.setPosition(this.pos.x, this.pos.y);
+    // Görsel konum mantıksal konumu zaman tabanlı yumuşakça izler (kare hızından bağımsız); uzaksa (ışınlanma) anında oturur
+    const k = 1 - Math.exp(-Math.min(delta, 100) / 45);
+    if (Math.hypot(this.pos.x - this.vis.x, this.pos.y - this.vis.y) > TILE_SIZE * 3) this.vis = { ...this.pos };
+    else this.vis = { x: this.vis.x + (this.pos.x - this.vis.x) * k, y: this.vis.y + (this.pos.y - this.vis.y) * k };
+    this.player.setPosition(this.vis.x, this.vis.y);
     if (this.walkKey) this.animatePlayer(delta);
     else if (this.mover.facing === 'left') this.player.setFlipX(true);
     else if (this.mover.facing === 'right') this.player.setFlipX(false);
@@ -456,7 +469,7 @@ export class WorldScene extends Phaser.Scene {
     const bob = Math.sin(time / 85) * 3 * this.staffMove + Math.sin(time / 700) * 0.7 * (1 - this.staffMove);
     const tilt = Math.sin(time / 85 + 1) * 0.16 * this.staffMove + Math.sin(time / 700) * 0.04;
     // Karakter karoyu doldurur; asa karonun kenarında, alt ucu karonun dibinde (karodan taşmaz)
-    this.staff.setPosition(this.pos.x + (left ? -11 : 11), this.pos.y + 14 + bob * 0.6);
+    this.staff.setPosition(this.vis.x + (left ? -11 : 11), this.vis.y + 14 + bob * 0.6);
     this.staff.setRotation(left ? -tilt : tilt);
   }
 
@@ -523,6 +536,39 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Fener ışığı rengi (elementin fener rengiyle aynı) */
+  private static readonly MINE_GLOW: Record<string, number> = { fire: 0xff7a3a, water: 0x4fb6ff, earth: 0xffd24a, air: 0x4ade80 };
+
+  /**
+   * Maden girişine yumuşak bir zemin gölgesi ve nefes alan fener ışığı ekler (görsel gelince bir kez). Işık yavaşça titrer;
+   * dinlenen maden (savaşılmış) solar.
+   */
+  private addMineLight(m: MineSpot, x: number, bottomY: number, w: number, h: number): void {
+    if (this.mineLights.has(m.id)) return;
+    if (!this.textures.exists('mine-glow')) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      const grad = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      this.textures.addCanvas('mine-glow', c)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
+    const shadow = this.add.ellipse(x, bottomY - h * 0.03, w * 1.05, h * 0.2, 0x000000, 0.28).setDepth(3.5);
+    const glow = this.add
+      .image(x - w * 0.02, bottomY - h * 0.27, 'mine-glow')
+      .setTint(WorldScene.MINE_GLOW[m.element] ?? 0xffffff)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(4.2)
+      .setDisplaySize(w * 0.55, w * 0.55)
+      .setAlpha(0.55);
+    this.tweens.add({ targets: glow, alpha: { from: 0.35, to: 0.7 }, scale: { from: glow.scale * 0.92, to: glow.scale * 1.08 }, duration: 900 + (m.tileX % 5) * 120, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.mineLights.set(m.id, [shadow, glow]);
+  }
+
   /** Madenler: elementine göre renkli giriş ve isim. */
   private createMines(): void {
     for (const m of this.ctx.mines ?? []) {
@@ -531,7 +577,7 @@ export class WorldScene extends Phaser.Scene {
       // Maden girişi: 2×2 karo kaplayan kayalık tepe (KayKit, CC0); görsel gelene kadar eski çizim
       this.mineSprites.set(m.id, this.add.image(x, y + TILE_SIZE / 2, mineKey(m.element)).setOrigin(0.5, 1).setDepth(4));
       this.add
-        .text(x, y - TILE_SIZE * 1.55, m.name, { fontFamily: 'system-ui, sans-serif', fontSize: '10px', color: '#fde68a', stroke: '#000000', strokeThickness: 3 })
+        .text(x, y - TILE_SIZE * 1.75, m.name, { fontFamily: 'system-ui, sans-serif', fontSize: '10px', fontStyle: 'bold', color: '#fde68a', backgroundColor: 'rgba(15,18,38,0.72)', padding: { x: 7, y: 3 } })
         .setOrigin(0.5)
         .setDepth(5);
     }
@@ -541,7 +587,9 @@ export class WorldScene extends Phaser.Scene {
   private checkMines(): void {
     const near = new Set<string>();
     for (const m of this.ctx.mines ?? []) {
-      this.mineSprites.get(m.id)?.setAlpha(this.ctx.isMineReady?.(m.id) === false ? 0.45 : 1);
+      const ready = this.ctx.isMineReady?.(m.id) !== false;
+      this.mineSprites.get(m.id)?.setAlpha(ready ? 1 : 0.55);
+      for (const o of this.mineLights.get(m.id) ?? []) (o as Phaser.GameObjects.Components.Visible & Phaser.GameObjects.GameObject).setVisible?.(ready);
       const x = m.tileX * TILE_SIZE + TILE_SIZE / 2;
       const y = m.tileY * TILE_SIZE + TILE_SIZE / 2;
       if (Math.hypot(x - this.pos.x, y - this.pos.y) <= TILE_SIZE * 0.9) near.add(m.id);

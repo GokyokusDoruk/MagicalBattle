@@ -169,9 +169,9 @@ export function allWands(): WandDef[] {
   );
 }
 
-/** Fiyat modeli: nadirlik başına ×2.2, seviye başına +%8 */
-export const WAND_BASE_PRICE = 40;
-export const PRICE_PER_RARITY = 2.2;
+/** Fiyat modeli: nadirlik başına ×3, seviye başına +%8 */
+export const WAND_BASE_PRICE = 60;
+export const PRICE_PER_RARITY = 3;
 export const PRICE_PER_LEVEL = 0.08;
 
 export function wandPrice(rarity: Rarity, level: number): number {

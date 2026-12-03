@@ -93,8 +93,8 @@ export const CRIT_SLOT_WEIGHTS: Record<'ring' | 'bracelet' | 'necklace', { time:
 };
 
 /** Yuvaya göre taban fiyat; nadirlik başına ×2.2, seviye başına +%8 */
-export const BASE_PRICE: Record<GearSlot, number> = { robe: 60, hat: 40, pants: 50, gloves: 45, bag: 100, ring: 90, bracelet: 85, necklace: 95, boots: 70 };
-export const PRICE_PER_RARITY = 2.2;
+export const BASE_PRICE: Record<GearSlot, number> = { robe: 90, hat: 60, pants: 75, gloves: 68, bag: 150, ring: 135, bracelet: 128, necklace: 143, boots: 105 };
+export const PRICE_PER_RARITY = 3;
 export const PRICE_PER_LEVEL = 0.08;
 
 export const equipmentId = (slot: GearSlot, element: Element, rarity: Rarity, level = 1): string => `eq-${slot}-${element}-${rarity}-${level}`;

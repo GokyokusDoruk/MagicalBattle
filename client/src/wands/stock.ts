@@ -12,7 +12,7 @@ import type { Result, WandInventory } from './inventory';
 export const STOCK_SIZE = 5;
 export const ROTATION_MS = 5 * 60 * 1000;
 /** Nadir asanın fiyat çarpanı (pahalı) */
-export const RARE_PREMIUM = 1.5;
+export const RARE_PREMIUM = 2;
 /** Stoktaki asaların seviyesi 1 ile oyuncu seviyesi + bu kadar arasındadır (biraz üstü de çıkar, hedef olur) */
 export const LEVEL_HEADROOM = 5;
 /** Stoktaki en yüksek nadirlik (Nadir) */

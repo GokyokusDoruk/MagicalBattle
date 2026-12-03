@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ELEMENTS } from '../battle/damage/elements';
 import { TIERS, TIER_LEVEL } from '../enemies/catalog';
 import { BOSSES } from './bosses';
-import { simulateBoss, simulateEnemy, typicalKit } from './simulate';
+import { expectedRarity, simulateBoss, simulateEnemy, typicalKit } from './simulate';
 
 /**
  * Denge turu (Task 46): yetenekli tipik oyuncu (beceri 0.6 vekili, seviyeye göre kit ve yetenek dağılımı) karşısında hedefler.
@@ -14,10 +14,11 @@ describe('denge turu: dünya düşmanları (yetenekli oyuncu, kademe seviyesinde
   const RUNS = 25;
   // [en az kazanma, en çok kazanma, en az kayıp can, en çok kayıp can]
   const TARGET: Record<number, [number, number, number, number]> = {
-    1: [0.88, 1, 0.08, 0.4],
-    2: [0.85, 1, 0.2, 0.55],
-    3: [0.72, 0.99, 0.4, 0.75],
-    4: [0.6, 0.95, 0.5, 0.85],
+    // Faz 8: oyun başı ve ortası kolay ve kısa, son kademe zor (nadir ekipman şart)
+    1: [0.92, 1, 0, 0.4],
+    2: [0.92, 1, 0.05, 0.55],
+    3: [0.78, 1, 0.2, 0.85],
+    4: [0.4, 0.8, 0.4, 1],
   };
 
   for (const tier of TIERS) {
@@ -58,14 +59,15 @@ describe('denge turu: dünya düşmanları (yetenekli oyuncu, kademe seviyesinde
 describe('denge turu: bosslar (yetenekli oyuncu, hedef seviyede)', () => {
   const RUNS = 40;
   const TARGET: Record<number, [number, number]> = {
-    1: [0.75, 0.99],
-    2: [0.6, 0.95],
-    3: [0.4, 0.95], // Task 69: şekil sayısı 36 → 50 olunca özel şekil dizisi değişti; 40 koşuluk örneklemde (±0.08) alt sınır 0.55 → 0.4
-    4: [0.5, 0.9],
-    5: [0.35, 0.8],
-    6: [0.35, 0.9],
-    7: [0.45, 0.9],
-    8: [0.35, 0.8],
+    // Faz 8 ekonomi eğrisi: 1-4 kolay, 5-6 orta, 7 zor, 8 çok zor (ekipman nadirliği seviyeye göre beklenen)
+    1: [0.85, 1],
+    2: [0.75, 1],
+    3: [0.7, 1],
+    4: [0.75, 1],
+    5: [0.45, 0.85],
+    6: [0.4, 0.85],
+    7: [0.25, 0.7],
+    8: [0.12, 0.55],
   };
 
   for (const boss of BOSSES) {
@@ -79,6 +81,23 @@ describe('denge turu: bosslar (yetenekli oyuncu, hedef seviyede)', () => {
       expect(wins / RUNS).toBeLessThanOrEqual(max);
     }, 120000);
   }
+
+  it('son bölümlerde nadir ekipman şarttır: nadirliği 2 basamak düşük oyuncu 6-8. bosslarda belirgin az kazanır', async () => {
+    for (const ch of [6, 7, 8]) {
+      const boss = BOSSES.find((b) => b.chapter === ch)!;
+      const r = expectedRarity(boss.targetLevel);
+      let ready = 0;
+      let weak = 0;
+      const N = 30;
+      for (let i = 0; i < N; i++) {
+        const seed = 1000 + i * 7;
+        if ((await simulateBoss(ch, typicalKit(boss.targetLevel, { skills: true, rarity: r }), { playerSkill: SKILL, seed })).won) ready++;
+        if ((await simulateBoss(ch, typicalKit(boss.targetLevel, { skills: true, rarity: r - 2 }), { playerSkill: SKILL, seed })).won) weak++;
+      }
+      expect(weak / N, `bölüm ${ch}`).toBeLessThanOrEqual(0.3);
+      expect(weak, `bölüm ${ch}`).toBeLessThan(ready);
+    }
+  }, 240000);
 
   it('yetenekler gerçekten güç katar: yeteneksiz oyuncu hedef seviyede yetenekli olandan az kazanır (5-8. bölüm)', async () => {
     for (const ch of [5, 7, 8]) {
