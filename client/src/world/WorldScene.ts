@@ -8,7 +8,7 @@ import { DANGER_ZONES } from '../enemies/dangerZones';
 import { CityEntryTracker, cityAt, locationAt } from '../save/cityEntry';
 import type { MerchantSpot } from './merchantSpots';
 import type { EnemySpot } from '../enemies/spots';
-import type { MineSpot } from '../enemies/mines';
+import { mineBlockedSet, mineEntrance, type MineSpot } from '../enemies/mines';
 import type { ChestSpot } from '../enemies/chests';
 import { MAIN_QUEST_MARKERS, markersInRange, type MainQuestMarker, type QuestTracker } from './questMarkers';
 import type { HeroGear } from '../battle/arena/heroModel';
@@ -142,9 +142,10 @@ export class WorldScene extends Phaser.Scene {
 
     const start = this.ctx.startTile ?? map.spawn;
     const { map: m0, gates: g0 } = this.ctx;
+    const mineBlock = mineBlockedSet(this.ctx.mines ?? []);
     this.mover = new GridMover(
       { x: start.x, y: start.y },
-      (tx, ty) => isBlockedTile(tileAt(m0, tx, ty)) || isLockedGateAt(m0.gates, g0, tx, ty),
+      (tx, ty) => isBlockedTile(tileAt(m0, tx, ty)) || isLockedGateAt(m0.gates, g0, tx, ty) || mineBlock.has(ty * 100000 + tx),
       (tile) => this.ctx.onTileEnter?.(tile.x, tile.y),
     );
     this.pos = this.mover.position();
@@ -422,7 +423,8 @@ export class WorldScene extends Phaser.Scene {
         if (!this.textures.exists(key)) this.textures.addImage(key, img)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
         for (const m of this.ctx.mines ?? []) {
           if (m.element !== el) continue;
-          const w = TILE_SIZE * 2.1;
+          // Tepe 3 karo geniş ve 2 karo yüksek yürünmez alan kaplar; görsel biraz taşar (arkasından geçerken karakter üstte kalır)
+          const w = TILE_SIZE * 2.7;
           const h = (img.height / img.width) * w;
           const sprite = this.mineSprites.get(m.id);
           sprite?.setTexture(key).setDisplaySize(w, h);
@@ -588,11 +590,14 @@ export class WorldScene extends Phaser.Scene {
     const near = new Set<string>();
     for (const m of this.ctx.mines ?? []) {
       const ready = this.ctx.isMineReady?.(m.id) !== false;
-      this.mineSprites.get(m.id)?.setAlpha(ready ? 1 : 0.55);
+      const sprite = this.mineSprites.get(m.id);
+      sprite?.setAlpha(ready ? 1 : 0.55);
+      // Karakter tepenin kuzeyindeyse (arkasında) tepenin önünde kalır, güneyindeyse (girişte) tepe arkada kalır
+      if (sprite) sprite.setDepth(this.pos.y < sprite.y - TILE_SIZE ? 11 : 4);
       for (const o of this.mineLights.get(m.id) ?? []) (o as Phaser.GameObjects.Components.Visible & Phaser.GameObjects.GameObject).setVisible?.(ready);
-      const x = m.tileX * TILE_SIZE + TILE_SIZE / 2;
-      const y = m.tileY * TILE_SIZE + TILE_SIZE / 2;
-      if (Math.hypot(x - this.pos.x, y - this.pos.y) <= TILE_SIZE * 0.9) near.add(m.id);
+      // Yalnızca tepenin önündeki giriş karosundan girilir (yandan ve arkadan yürünmez)
+      const e = mineEntrance(m);
+      if (Math.hypot(e.x * TILE_SIZE + TILE_SIZE / 2 - this.pos.x, e.y * TILE_SIZE + TILE_SIZE / 2 - this.pos.y) <= TILE_SIZE * 0.45) near.add(m.id);
     }
     for (const id of near) if (!this.insideMines.has(id)) this.ctx.onMineEnter?.(id);
     this.insideMines = near;
