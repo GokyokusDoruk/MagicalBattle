@@ -22,7 +22,7 @@ Kod: `client/src/enemies/loot.ts` (düşman ve maden ganimeti), `enemies/chests.
 | Parça | Temel şans |
 |---|---|
 | Ticari mal (çoğu zaman düşmanın elementinin malı; 1-3 adet, kademe 3+ ise daha çok) | kesin |
-| Ekipman (yuva rastgele, %60 düşmanın elementinden) | %19 (eski %14 + %5; ikinci ve üçüncü parça %4,75) |
+| Ekipman (yuva rastgele, %60 düşmanın elementinden) | %24 (eski %14 + iki kez %5; ikinci ve üçüncü parça %6) |
 | Asa | %7 (tek parça) |
 
 - **En çok 3 ekipman ve 1 asa** düşer. Nadirlik oranları aynen kalır.
@@ -53,3 +53,5 @@ Yeni hedef türleri: **teslimat** (`N adet malı X şehrine götür`: mal çanta
 | Stone Heart'a Haber | Still Crystal | Stone Heart'a gir (seviye 2) | 130 Çiy, 90 XP |
 
 Her şehrin hanında en az 2 görev vardır. Ödüller, görevi veren şehrin para birimindedir.
+
+Faz 8: fiyatlar, birleştirme ve zorluk eğrisi için bkz. [birlestirme-ve-ekonomi.md](birlestirme-ve-ekonomi.md).

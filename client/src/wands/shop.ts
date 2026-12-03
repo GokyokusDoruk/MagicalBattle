@@ -2,7 +2,7 @@ import { getWand, wandPrice } from './catalog';
 import type { Result, WandInventory } from './inventory';
 
 /** Asacı, bir asanın değerinin yarısını öder (ekipman satışıyla aynı oran). */
-export const WAND_SELL_RATIO = 0.5;
+export const WAND_SELL_RATIO = 0.4;
 
 /** Asanın değeri (tabandaki fiyat; şehir ve ahlak çarpanları ayrıca uygulanır) */
 export function wandValue(wandId: string): number {

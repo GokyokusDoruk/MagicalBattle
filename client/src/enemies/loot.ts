@@ -13,8 +13,8 @@ import type { Element } from '../battle/damage/elements';
 /** Nadirlik ağırlıkları (Sıradan → Efsanevi): her basamakta yaklaşık yarıdan fazla düşer */
 export const RARITY_WEIGHTS: Readonly<Record<Rarity, number>> = { 1: 60, 2: 25, 3: 10, 4: 3.5, 5: 1.2, 6: 0.3 };
 
-/** Ekipmanın her savaşta düşme şansına eklenen pay: +%5 (0.14 → 0.19) */
-export const GEAR_DROP_BONUS = 0.05;
+/** Ekipmanın her savaşta düşme şansına eklenen pay: iki kez +%5 (0.14 → 0.24). Eşyalar çok düşer; yükseği birleştirerek yapılır. */
+export const GEAR_DROP_BONUS = 0.1;
 
 /** Temel düşme şansları (zorluk ve ahlak çarpanları öncesi). Para, XP ve ticari mal her galibiyette düşer. */
 export const DROP_CHANCE = { goods: 1, goodsBonus: 0.6, gear: 0.14 + GEAR_DROP_BONUS, wand: 0.07 } as const;

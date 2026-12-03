@@ -51,16 +51,13 @@ export class GridMover {
     const cx = this.tile.x * TILE_SIZE + TILE_SIZE / 2;
     const cy = this.tile.y * TILE_SIZE + TILE_SIZE / 2;
     if (!this.target) return { x: cx, y: cy };
-    const e = this.progress < 0.5 ? 2 * this.progress * this.progress : 1 - Math.pow(-2 * this.progress + 2, 2) / 2; // easeInOut
-    const k = this.linear ? this.progress : e;
+    // Mantıksal konum hep doğrusal ilerler; yumuşatma görselde (sahne) yapılır, böylece adımlar arası hız dalgalanmaz
+    const k = this.progress;
     return {
       x: cx + (this.target.x - this.tile.x) * TILE_SIZE * k,
       y: cy + (this.target.y - this.tile.y) * TILE_SIZE * k,
     };
   }
-
-  /** Peş peşe adımlarda hız sabit kalsın diye hareket sürerken doğrusal ilerler. */
-  private linear = false;
 
   /**
    * `axis` yön girdisidir (-1..1); baskın eksen seçilir (eşitlikte yatay). Geçen süre `dtMs`, hız çarpanı `speed`.
@@ -83,8 +80,6 @@ export class GridMover {
       const need = (1 - this.progress) * stepMs;
       if (left < need) {
         this.progress += left / stepMs;
-        // Hareket sürüyor: yeni adım hemen başlayacaksa doğrusal akış; bırakılırsa duruş yumuşar
-        this.linear = this.pick(axis) !== null;
         return;
       }
       left -= need;

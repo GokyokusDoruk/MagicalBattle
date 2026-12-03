@@ -52,23 +52,26 @@ export function simulateBoss(
   return runBattle(engine, io, { showAttackToDefender: !boss.gimmick?.hideGhost, random: rand }).then((winner) => ({ won: winner === 0, cycles: engine.cycle }));
 }
 
+/** Seviyeye göre beklenen ekipman nadirliği: her 6 seviyede bir basamak (1. seviye Sıradan, 30. seviye Mistik). */
+export function expectedRarity(level: number): Rarity {
+  return Math.max(1, Math.min(6, 1 + Math.floor(level / 6))) as Rarity;
+}
+
 /**
- * Seviyeye göre makul bir donanım modeli: ekipman ve yetenekten verilen hasar seviye başına +%1.5 (en çok +%40), zırh seviye
- * başına %1.2 (en çok %40) ve bir **saldırı asası** (ateş; nadirlik seviyeyle artar: her 6 seviyede bir, seviyesi oyuncu seviyesi).
- * Gerçek oyuncu bunu farklı yollardan elde eder; amaç bossların birbirine göre zorluğunu ölçmektir.
+ * Seviyeye ve **ekipman nadirliğine** göre makul bir donanım modeli. Hasar çarpanı ve zırh hem seviyeden hem nadirlikten gelir
+ * (nadirlik başına hasar +%4, zırh +%6); saldırı asası da aynı nadirliktedir. `rarity` verilmezse seviyenin beklenen nadirliği
+ * kullanılır. Gerçek oyuncu bunu farklı yollardan elde eder; amaç bossların birbirine göre zorluğunu ve nadirlik şartını ölçmektir.
  */
-export function typicalKit(level: number, options: { wand?: boolean; skills?: boolean } = {}): PlayerStats {
+export function typicalKit(level: number, options: { wand?: boolean; skills?: boolean; rarity?: number } = {}): PlayerStats {
+  const rarity = Math.max(1, Math.min(6, Math.round(options.rarity ?? expectedRarity(level)))) as Rarity;
   const inv = new WandInventory();
   inv.setLevelProvider(() => level);
-  if (options.wand !== false) {
-    const rarity = Math.min(6, 1 + Math.floor(level / 6)) as Rarity;
-    inv.add(wandIdOf({ element: 'fire', role: 'attack', rarity, level: Math.max(1, level) }));
-  }
+  if (options.wand !== false) inv.add(wandIdOf({ element: 'fire', role: 'attack', rarity, level: Math.max(1, level) }));
   return {
     name: 'Oyuncu',
     level,
-    armor: Math.min(0.4, 0.012 * level),
-    dealtMultiplier: Math.min(1.4, 1 + 0.015 * (level - 1)),
+    armor: Math.min(0.6, 0.006 * level + 0.06 * (rarity - 1)),
+    dealtMultiplier: 1 + 0.008 * (level - 1) + 0.04 * (rarity - 1),
     wands: inv.resolver,
     // Yanık İzi ve Sarsıntılı Rüzgâr asa seviyesine bağlıdır: kitteki ateş asasından gelir (Task 63)
     passives: wandBattlePassives(inv),

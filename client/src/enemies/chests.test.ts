@@ -80,7 +80,7 @@ describe('sandık ganimeti', () => {
       expect(a.money).toBeGreaterThan(b.money);
     }
     expect(chestWands).toBeGreaterThan(foeWands * 3);
-    expect(chestGear).toBeGreaterThan(foeGear * 3);
+    expect(chestGear).toBeGreaterThan(foeGear * 2);
     expect(rarityChest / chestGear).toBeGreaterThan(rarityFoe / foeGear);
   });
 });

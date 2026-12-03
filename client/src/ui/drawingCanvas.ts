@@ -117,8 +117,15 @@ interface Scar {
   angle: number;
 }
 
-/** Yara izinin boyu (mantıksal birim); yalnızca görüntüdür, çizimi engellemez */
+/** Yara izinin boyu (mantıksal birim) */
 export const SCAR_RADIUS = 16;
+
+/** Lekeye (yara izi, çamur, sis) çarpınca kaybedilen çizim süresi (ms) ve aynı lekeye art arda çarpma arası bekleme */
+export const STAIN_PENALTY_MS = { scar: 500, mud: 400, fog: 300 } as const;
+export const STAIN_COOLDOWN_MS = 450;
+
+/** Leke çarpma yarıçapı: yara izi çizilen boyutun büyük kısmı, çamur ve sis yamasının iç kısmı */
+export const stainHitRadius = (kind: keyof typeof STAIN_PENALTY_MS, r?: number): number => (kind === 'scar' ? SCAR_RADIUS * 1.5 : (r ?? 30) * (kind === 'fog' ? 0.7 : 0.85));
 
 /**
  * Yara izi konumları: kenarlardan uzak, birbirinden ayrı ve ortadaki çizim alanına rastgele serpilir.
@@ -173,6 +180,9 @@ export class DrawingCanvas {
   private scars: Scar[] = [];
   private fogs: { x: number; y: number; r: number }[] = [];
   private muds: { x: number; y: number; r: number }[] = [];
+  /** Lekelere çarpma: son çarpma zamanı ve ekranda beliren "-0.5 sn" yazıları */
+  private stainHit = new Map<string, number>();
+  private flashes: { x: number; y: number; text: string; at: number }[] = [];
   private readonly particles = new ElementParticles();
   /** Alan büyüsü önizlemesi (çok sık hesaplanmasın diye ~80 ms'de bir) */
   private areaPreview: { at: number; strokes: number; points: number; regions: AreaRegion[]; filled: Set<number>; used: number; unfit: boolean } | null = null;
@@ -275,8 +285,9 @@ export class DrawingCanvas {
     this.aim(e, true);
     const p = this.toLogical(e);
     const now = performance.now();
-    // Çamur, sis ve yara izi yalnızca görüşü engeller: çizgiler her zaman kaydedilir
+    // Çamur, sis ve yara izi görüşü engeller ve çarpınca çizim süresinden düşer; çizgiler yine kaydedilir
     this.session.pointerMove(p.x, p.y, now);
+    this.checkStains(p.x, p.y, now);
     if (this.options.element) {
       const sc = this.canvas.width / LOGICAL_SIZE;
       this.particles.emit(this.options.element, p.x * sc, p.y * sc, this.options.element === 'fire' ? 3 : 2, sc, BRUSH_RADIUS);
@@ -287,6 +298,22 @@ export class DrawingCanvas {
       this.loop.update(Math.hypot(p.x - last.x, p.y - last.y) / Math.max(1, now - last.at) / 0.8);
     }
     this.lastMove = { x: p.x, y: p.y, at: now };
+  }
+
+  /** Kalem bir lekeye değince süre kaybedilir (aynı lekeye art arda değme kısa bir beklemeyle sayılır). */
+  private checkStains(x: number, y: number, now: number): void {
+    const hit = (id: string, kind: keyof typeof STAIN_PENALTY_MS, c: { x: number; y: number }, radius: number): void => {
+      if (Math.hypot(x - c.x, y - c.y) > radius) return;
+      const last = this.stainHit.get(id) ?? -Infinity;
+      this.stainHit.set(id, now);
+      if (now - last < STAIN_COOLDOWN_MS) return;
+      const ms = STAIN_PENALTY_MS[kind];
+      this.session.penalize(ms);
+      this.flashes.push({ x, y, text: `-${(ms / 1000).toFixed(1)} sn`, at: now });
+    };
+    this.scars.forEach((sc, i) => hit(`s${i}`, 'scar', sc, stainHitRadius('scar')));
+    this.muds.forEach((m, i) => hit(`m${i}`, 'mud', m, stainHitRadius('mud', m.r)));
+    this.fogs.forEach((f, i) => hit(`f${i}`, 'fog', f, stainHitRadius('fog', f.r)));
   }
 
   private onUp(e: PointerEvent): void {
@@ -388,6 +415,26 @@ export class DrawingCanvas {
     for (const sc of this.scars) drawBurnScar(this.ctx, sc.x * scale, sc.y * scale, SCAR_RADIUS * 1.9 * scale, sc.angle, now, false);
   }
 
+  /** Lekeye çarpınca beliren "-0.5 sn" yazısı: yukarı süzülür ve solar. */
+  private drawFlashes(scale: number, now: number): void {
+    this.flashes = this.flashes.filter((f) => now - f.at < 900);
+    const { ctx } = this;
+    ctx.save();
+    ctx.font = `bold ${15 * scale}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    for (const f of this.flashes) {
+      const t = (now - f.at) / 900;
+      ctx.globalAlpha = 1 - t;
+      ctx.lineWidth = 4 * scale;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.fillStyle = '#fca5a5';
+      const y = (f.y - 14 - t * 26) * scale;
+      ctx.strokeText(f.text, f.x * scale, y);
+      ctx.fillText(f.text, f.x * scale, y);
+    }
+    ctx.restore();
+  }
+
   /**
    * Faz 6: kapalı bölgeler. Alan gücüne sığanlar büyünün renginde **tam boyanır** (büyünün kendisi olur); sığmayanlar kırmızı yanıp söner.
    * Bölgeler toplanır: üç küçük 10 hücrelik bölge 30 hücre harcar; toplam alan gücünü aşan bölge boyanmaz.
@@ -448,6 +495,7 @@ export class DrawingCanvas {
     this.drawScars(scale, now);
     this.drawMud(scale, now);
     this.drawFog(scale);
+    this.drawFlashes(scale, now);
 
     const total = this.session.limitMs;
     const remaining = this.session.remainingMs(now);

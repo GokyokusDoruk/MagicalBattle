@@ -9,6 +9,7 @@ import {
   type WandDef,
 } from '../wands/catalog';
 import type { WandInventory } from '../wands/inventory';
+import { MERGE_COUNT, canMergeWand, mergeWands, mergedWandId } from '../economy/merge';
 
 export interface WandUiDeps {
   wands: WandInventory;
@@ -111,7 +112,10 @@ export class WandUi {
       .map(({ id, count }) => {
         const w = getWand(id)!;
         const locked = w.level > level;
-        const button = `<button type="button" data-action="equip" data-id="${id}" ${locked ? 'disabled' : ''} class="shrink-0 rounded bg-sky-400 px-2 py-1 text-xs font-bold text-slate-900 disabled:opacity-40">Kuşan</button>`;
+        const merge = mergedWandId(id)
+          ? `<button type="button" data-action="merge" data-id="${id}" ${canMergeWand(wands, id) ? '' : 'disabled'} title="${MERGE_COUNT} tane aynı asa bir üst nadirlikte tek asa olur" class="shrink-0 rounded bg-fuchsia-400 px-2 py-1 text-xs font-bold text-slate-900 disabled:opacity-40">Birleştir ${Math.min(MERGE_COUNT, count)}/${MERGE_COUNT}</button>`
+          : '';
+        const button = `${merge}<button type="button" data-action="equip" data-id="${id}" ${locked ? 'disabled' : ''} class="shrink-0 rounded bg-sky-400 px-2 py-1 text-xs font-bold text-slate-900 disabled:opacity-40">Kuşan</button>`;
         return this.rowHtml(w, button, locked, count);
       })
       .join('');
@@ -147,6 +151,14 @@ export class WandUi {
           this.deps.onChanged?.();
         } else this.message = wands.lastBlockReason ?? 'Kuşanılamadı.';
         return this.render();
+      case 'merge': {
+        const r = mergeWands(wands, id);
+        if (r.ok) {
+          this.message = `Birleştirdin: ${getWand(r.id)!.name}`;
+          this.deps.onChanged?.();
+        } else this.message = r.reason;
+        return this.render();
+      }
       case 'unequip':
         if (wands.unequip()) {
           this.message = 'Asayı çıkardın.';

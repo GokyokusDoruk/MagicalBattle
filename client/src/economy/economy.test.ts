@@ -251,12 +251,12 @@ describe('alışveriş', () => {
     expect(p.equipped.robe).toBe('eq-robe-air-4-1');
   });
 
-  it('ganimet yarı fiyatına satılır, altın gelir, eşya düşer', () => {
+  it('ganimet değerinin %40\'ına satılır, altın gelir, eşya düşer', () => {
     const p = new PlayerState();
     p.addItem('derin-inci', 3);
     const r = sell(p, 'derin-inci', 2);
-    expect(r).toEqual({ ok: true, price: 70 }); // 35 × 2
-    expect(p.balance('kor')).toBe(70);
+    expect(r).toEqual({ ok: true, price: 56 }); // 28 × 2
+    expect(p.balance('kor')).toBe(56);
     expect(p.count('derin-inci')).toBe(1);
   });
 
@@ -269,7 +269,7 @@ describe('alışveriş', () => {
     buyItem(p, 'eq-hat-earth-1-1', 40); // kuşanılır
     expect(sell(p, 'eq-hat-earth-1-1')).toMatchObject({ ok: false, reason: expect.stringContaining('çıkar') });
     p.unequip('hat');
-    expect(sell(p, 'eq-hat-earth-1-1')).toMatchObject({ ok: true, price: 20 });
+    expect(sell(p, 'eq-hat-earth-1-1')).toMatchObject({ ok: true, price: 24 });
   });
 
   it('giyilen eşyadan fazla kopya varsa fazlası satılır', () => {
@@ -295,7 +295,7 @@ describe('alışveriş', () => {
 
   it('ahlak çarpanları fiyatlara uygulanır ama fiyat hiçbir zaman 0\'ın altına inmez', () => {
     expect(buyPrice(100, 0.9)).toBe(90);
-    expect(sellPrice(100, 1.2)).toBe(60);
+    expect(sellPrice(100, 1.2)).toBe(48);
     expect(buyPrice(1, 0.01)).toBe(1);
     expect(sellPrice(1, 0.01)).toBe(1);
   });

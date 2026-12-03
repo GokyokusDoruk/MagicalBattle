@@ -30,6 +30,8 @@ export class DrawingSession {
   private result: DrawingResult | null = null;
   private drawTimeMs: number;
   private readonly idleTimeoutMs: number;
+  /** Lekelere çarpınca kaybedilen süre (ms): çizim süresinden düşer */
+  private lostMs = 0;
 
   constructor(options: SessionOptions = {}) {
     this.drawTimeMs = options.drawTimeMs ?? DRAW_TIME_MS;
@@ -58,7 +60,23 @@ export class DrawingSession {
   remainingMs(now: number): number {
     if (this.phase === 'waiting') return this.drawTimeMs;
     if (this.phase === 'finished') return 0;
-    return Math.max(0, this.drawTimeMs - (now - this.drawStart));
+    return Math.max(0, this.drawTimeMs - this.usedMs(now));
+  }
+
+  /** Çizimde geçen süre + lekelerde kaybedilen süre */
+  private usedMs(now: number): number {
+    return now - this.drawStart + this.lostMs;
+  }
+
+  /** Bir lekeye (yara izi, çamur, sis) çarpınca süre kaybedilir; çizim bu kadar erken biter. Çizim başlamadıysa etkisizdir. */
+  penalize(ms: number): void {
+    if (this.phase !== 'drawing' || !(ms > 0)) return;
+    this.lostMs = Math.min(this.drawTimeMs, this.lostMs + ms);
+  }
+
+  /** Şimdiye dek lekelerde kaybedilen süre (ms) */
+  get penaltyMs(): number {
+    return this.lostMs;
   }
 
   pointerDown(x: number, y: number, now: number): void {
@@ -112,12 +130,12 @@ export class DrawingSession {
       const end = this.drawTimeMs;
       const last = this.current?.[this.current.length - 1];
       // Süre dolduysa açık çizgi bitiş anına kadar uzatılır (son noktada bekleme sayılır)
-      if (this.current && last && now - this.drawStart >= end && last.t < end) {
+      if (this.current && last && this.usedMs(now) >= end && last.t < end) {
         this.current.push({ x: last.x, y: last.y, t: end });
       }
     }
 
-    const elapsed = this.phase === 'waiting' ? 0 : Math.min(now - this.drawStart, this.drawTimeMs);
+    const elapsed = this.phase === 'waiting' ? 0 : Math.min(this.usedMs(now), this.drawTimeMs);
     const strokes = this.strokes.map((s) => s.slice());
     const density = buildDensity(strokes);
     const metrics = computeMetrics(strokes, density);
@@ -128,6 +146,6 @@ export class DrawingSession {
   }
 
   private expired(now: number): boolean {
-    return now - this.drawStart >= this.drawTimeMs;
+    return this.usedMs(now) >= this.drawTimeMs;
   }
 }

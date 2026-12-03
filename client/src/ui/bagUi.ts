@@ -1,5 +1,6 @@
 import { GEAR_SLOTS, SLOT_NAMES, getItem } from '../economy/items';
 import type { PlayerState } from '../economy/player';
+import { MERGE_COUNT, canMergeGear, mergeGear, mergedGearId } from '../economy/merge';
 import { CATEGORIES, CATEGORY_NAMES, type Carry } from '../inventory/carry';
 import type { WandInventory } from '../wands/inventory';
 import { itemIconSvg } from './itemIcon';
@@ -147,7 +148,11 @@ export class BagUi {
     const gearHtml = carriedGear
       .map(({ id, count }) => {
         const locked = tooHigh(id) !== null;
-        return row(id, count, `<button type="button" data-action="equip" data-id="${id}" ${locked ? 'disabled title="Yetersiz seviye"' : ''} class="rounded bg-sky-400 px-2 py-1 text-xs font-bold text-slate-900 disabled:opacity-40">Kuşan</button>${drop(id, false)}`);
+        const next = mergedGearId(id);
+        const merge = next
+          ? `<button type="button" data-action="merge" data-id="${id}" ${canMergeGear(player, id) ? '' : 'disabled'} title="${MERGE_COUNT} tane aynı eşya bir üst nadirlikte tek eşya olur" class="rounded bg-fuchsia-400 px-2 py-1 text-xs font-bold text-slate-900 disabled:opacity-40">Birleştir ${Math.min(MERGE_COUNT, count)}/${MERGE_COUNT}</button>`
+          : '';
+        return row(id, count, `${merge}<button type="button" data-action="equip" data-id="${id}" ${locked ? 'disabled title="Yetersiz seviye"' : ''} class="rounded bg-sky-400 px-2 py-1 text-xs font-bold text-slate-900 disabled:opacity-40">Kuşan</button>${drop(id, false)}`);
       })
       .join('');
 
@@ -198,6 +203,15 @@ export class BagUi {
           this.message = `Kuşandın: ${getItem(id)!.name}`;
           this.deps.onChanged?.();
         } else this.message = player.lastBlockReason ?? 'Kuşanılamadı.';
+        this.pendingDrop = null;
+        return this.render();
+      }
+      case 'merge': {
+        const r = mergeGear(player, id);
+        if (r.ok) {
+          this.message = `Birleştirdin: ${getItem(r.id)!.name}`;
+          this.deps.onChanged?.();
+        } else this.message = r.reason;
         this.pendingDrop = null;
         return this.render();
       }

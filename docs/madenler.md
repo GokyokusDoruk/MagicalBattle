@@ -9,3 +9,7 @@ Her şehrin çevresinde **dört element madeni** vardır (ateş, hava, toprak, s
 - **Dinlenme:** ilk savaş başlayınca maden **10 dakika** (oyun süresiyle, oturumda) dinlenir; dinlenirken sönük çizilir ve girişte kalan süre söylenir. Yarıda çıkmak da süreyi başlatır.
 
 Kod: `enemies/mines.ts` (yerleşim, düşmanlar, `MineBoard`), `ui/mineUi.ts` (giriş paneli), `world/WorldScene.ts` (çizim, temas), `game.ts` (`enterMine`, `fightSpot`).
+
+## Güncelleme (Faz 8): tek yönden giriş
+
+Maden bir tepedir: **3 karo geniş, 2 karo yüksek ve yürünmez**. Yalnızca tepenin **hemen önündeki (güneydeki) giriş karosundan**, merdivenin başından girilir; yandan ve arkadan girilemez. Madenler yerleştirilirken tepelerin yolu kapatmadığı doğrulanır (`generateMines`, giriş karolarına spawn'dan hâlâ ulaşılır). Karakter tepenin arkasından geçerken tepenin önünde, girişte ise arkasında görünür.

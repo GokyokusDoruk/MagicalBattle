@@ -56,3 +56,7 @@ Yara izi, çamur, sis ve sarsıntı **insan oyuncunun çizimini asla engellemez*
 - Boss ve düşman pasifleri insan oyuncuya yalnızca görsel etki yapar. Denge: Kaelen 677 → 718, Morga 775 → 730, Morwenna 1100 → 1166 can.
 
 Kod: `battle/flow/degrade.ts`, `battle/flow/controller.ts`.
+
+## Güncelleme (Faz 8): lekeler süre kaybettirir
+
+Yara izi, çamur yaması ve sis bulutları artık yalnızca görüşü engellemez: **kalem bir lekeye değince çizim süresinden düşer** (yara izi 0,5 sn, çamur 0,4 sn, sis 0,3 sn). Ayrıntılar `birlestirme-ve-ekonomi.md` belgesinde.

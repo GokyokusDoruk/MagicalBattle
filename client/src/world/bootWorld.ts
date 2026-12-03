@@ -18,7 +18,10 @@ export async function bootWorld(parent: HTMLElement, ctx: Omit<WorldContext, 'te
       type: Phaser.AUTO,
       parent,
       backgroundColor: '#111426',
-      pixelArt: true,
+      // Hareket pürüzsüz olsun: konumlar piksele yuvarlanmaz (pixelArt kapalı), kenarlar yumuşatılır
+      pixelArt: false,
+      antialias: true,
+      roundPixels: false,
       scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
       scene: [new WorldScene({ ...ctx, terrain })],
     });

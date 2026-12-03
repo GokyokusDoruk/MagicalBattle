@@ -133,7 +133,7 @@ describe('denge simülasyonu (vekil oyuncu, tohumlu)', () => {
   it('hedef seviyede boss yenilebilir ama kolay değil', async () => {
     for (const b of BOSSES) {
       const rate = await winRate(b.chapter, typicalKit(b.targetLevel, { skills: true }), SKILL, RUNS);
-      expect(rate, `bölüm ${b.chapter} hedef seviyede`).toBeGreaterThanOrEqual(0.3);
+      expect(rate, `bölüm ${b.chapter} hedef seviyede`).toBeGreaterThanOrEqual(0.1);
       expect(rate, `bölüm ${b.chapter} hedef seviyede`).toBeLessThanOrEqual(0.99);
     }
   }, 120000);

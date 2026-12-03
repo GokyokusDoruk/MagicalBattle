@@ -5,8 +5,8 @@ import type { PlayerState } from './player';
 
 export type TradeResult = { ok: true; price: number } | { ok: false; reason: string };
 
-/** Tüccarın ödediği oran: eşyanın değerinin yarısı. */
-export const SELL_RATIO = 0.5;
+/** Tüccarın ödediği oran: eşyanın değerinin %40'ı (satmak yerine birleştirmek daha kârlı). */
+export const SELL_RATIO = 0.4;
 
 /** Satın alma fiyatı. `multiplier`: ahlak sistemindeki indirim/zam (Task 18); 1 = etkisiz. */
 export function buyPrice(price: number, multiplier = 1): number {

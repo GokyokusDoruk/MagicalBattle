@@ -41,14 +41,15 @@ export interface EnemyStats {
 }
 
 /**
- * Denge turu (Task 46): yetenekli vekil oyuncuya (tipik kit, beceri 0.6) karşı hedefler: kademe 1 ~%95 galibiyet / ~%25 can kaybı,
- * kademe 2 ~%92 / %40, kademe 3 ~%85 / %55, kademe 4 ~%75 / %65. Çarpanlar can ve güce uygulanır.
+ * Denge turu (Task 46, Faz 8 ile yeniden): yetenekli vekil oyuncuya (tipik kit, beceri 0.6, seviyenin beklenen ekipman nadirliği) karşı
+ * hedefler: kademe 1-2 ~%100 galibiyet ve kısa savaş (4-5 tur), kademe 3 ~%90, kademe 4 ~%55 (nadirlik 2 basamak düşükse ~%30).
+ * Çarpanlar can ve güce uygulanır.
  */
 export const ENEMY_TUNING: Readonly<Record<Tier, { hp: number; power: number }>> = {
-  1: { hp: 1.5, power: 1.3 },
-  2: { hp: 1.6, power: 1.35 },
-  3: { hp: 1.75, power: 1.48 },
-  4: { hp: 1.9, power: 1.55 },
+  1: { hp: 1.275, power: 1.3 }, // 1.5 × 0.85: erken savaşlar kısa
+  2: { hp: 1.36, power: 1.35 }, // 1.6 × 0.85
+  3: { hp: 1.925, power: 1.55 }, // 1.75 × 1.1, güç × 1.05
+  4: { hp: 2.57, power: 1.86 }, // 1.9 × 1.35, güç × 1.2 (son kademe: nadir ekipman şart)
 };
 
 /** Düşmanın görünen adı: "5. seviye Ateş Büyücüsü"; en güçlü kademe "14. seviye Kadim Ateş Büyücüsü". */
