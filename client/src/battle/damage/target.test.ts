@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GRID, LOGICAL_SIZE } from '../gesture/config';
 import {
+  anglesOf,
+  partAt,
+  poseKey,
+  poseLimb,
+  rotatePuppet,
   DEFAULT_POSE,
   GRAZE_DISTANCE,
   TARGET_POSES,
@@ -90,5 +95,47 @@ describe('rakip silüeti: kukla (Faz 3)', () => {
   it('çarpanlar: baş 1.25 (+yetenek), gövde 1, sıyırma 0.2, ıska 0.1', () => {
     expect([zoneMultiplier(ZONE.head), zoneMultiplier(ZONE.body), zoneMultiplier(ZONE.graze), zoneMultiplier(ZONE.far)]).toEqual([1.25, 1, 0.2, 0.1]);
     expect(zoneMultiplier(ZONE.head, 0.1)).toBeCloseTo(1.35);
+  });
+});
+
+
+describe('kukla gibi oynatma (oyuncu silüetini kendisi kurar)', () => {
+  const start = clampPose({ cx: 128, cy: 128, pose: 0 });
+
+  it('el, ayak ve baş tutulabilir; gövde ortası uç sayılmaz', () => {
+    const sh = silhouetteShape(start);
+    expect(partAt(start, sh.head.x, sh.head.y)).toBe('head');
+    expect(partAt(start, sh.ends[0].x, sh.ends[0].y)).toBe('armL');
+    expect(partAt(start, sh.ends[3].x, sh.ends[3].y)).toBe('legR');
+    expect(partAt(start, start.cx, start.cy)).toBeNull();
+  });
+
+  it('eli bir noktaya çekince el oraya gider (dirsek kendiliğinden bükülür), kukla tuvalde kalır', () => {
+    const target = { x: start.cx - 60, y: start.cy - 70 };
+    const moved = poseLimb(start, 'armL', target.x, target.y);
+    const hand = silhouetteShape(moved).ends[0];
+    expect(Math.hypot(hand.x - target.x, hand.y - target.y)).toBeLessThan(3);
+    expect(moved.angles).toBeDefined();
+    const s = silhouetteShape(moved);
+    for (const c of [s.head, ...s.ends]) {
+      expect(c.x - c.r).toBeGreaterThanOrEqual(0);
+      expect(c.x + c.r).toBeLessThanOrEqual(LOGICAL_SIZE);
+    }
+  });
+
+  it('ulaşılamayan noktaya uzanırken kol düz uzar, kopmaz', () => {
+    const moved = poseLimb(start, 'armR', start.cx + 500, start.cy);
+    const s = silhouetteShape(moved);
+    expect(s.ends[1].x).toBeGreaterThan(silhouetteShape(start).ends[1].x);
+  });
+
+  it('başı sürükleyince boyun döner; döndürme tüm kuklayı çevirir; anahtar elle kurulan duruşu ayırt eder', () => {
+    const head = silhouetteShape(start).head;
+    const tilted = poseLimb(start, 'head', head.x + 40, head.y + 5);
+    expect(silhouetteShape(tilted).head.x).toBeGreaterThan(head.x + 10);
+    const turned = rotatePuppet(start, 40);
+    expect(anglesOf(turned).rot).toBeCloseTo(40, 6);
+    expect(poseKey(turned)).not.toBe(poseKey(start));
+    expect(zoneMap(turned)).not.toEqual(zoneMap(start));
   });
 });

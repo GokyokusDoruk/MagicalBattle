@@ -15,6 +15,8 @@ export interface TargetPose {
   scale: number;
   /** Kukla duruşu (0 ve üstü tam sayı); verilmezse 0 (dik duruş) */
   pose?: number;
+  /** Oyuncunun elle kurduğu kukla açıları (kol, bacak, baş sürüklenerek); varsa `pose` yerine kullanılır */
+  angles?: PuppetAngles;
 }
 
 /** Bölge: 0 uzak (ıska), 1 sıyırma, 2 gövde, 3 baş */
@@ -196,9 +198,30 @@ export function normPose(p: number | undefined): number {
   return Math.max(0, Math.floor(typeof p === 'number' && Number.isFinite(p) ? p : 0));
 }
 
+/** Elle kurulan açılar geçerli mi (sonlu sayılar ve tuvale sığan boy) */
+function validAngles(a: PuppetAngles | undefined): a is PuppetAngles {
+  if (!a) return false;
+  const nums = [a.rot, a.neck, ...a.armL, ...a.armR, ...a.legL, ...a.legR];
+  if (nums.length !== 10 || !nums.every((n) => typeof n === 'number' && Number.isFinite(n))) return false;
+  const b = localBox(a, TARGET_SCALE);
+  return b.maxX - b.minX <= MAX_SPAN && b.maxY - b.minY <= MAX_SPAN;
+}
+
+/** Duruşun kukla açıları: elle kurulduysa onlar, yoksa duruş numarasından */
+export function anglesOf(pose: Pick<TargetPose, 'pose' | 'angles'>): PuppetAngles {
+  return validAngles(pose.angles) ? pose.angles : puppetAngles(pose.pose);
+}
+
+/** Önbellek anahtarı: yer, ölçek ve kukla (numara ya da elle kurulan açılar) */
+export function poseKey(pose: TargetPose): string {
+  const a = pose.angles;
+  const shape = a ? [a.rot, a.neck, ...a.armL, ...a.armR, ...a.legL, ...a.legR].map((n) => n.toFixed(1)).join(',') : String(normPose(pose.pose));
+  return `${pose.cx}:${pose.cy}:${pose.scale}:${shape}`;
+}
+
 /** Bu duruşta gövde ortasının gidebileceği alan (kukla hep tuvalin içinde kalır) */
-export function boundsFor(pose = 0): { minX: number; maxX: number; minY: number; maxY: number } {
-  const b = localBox(puppetAngles(pose), TARGET_SCALE);
+export function boundsFor(pose: number | PuppetAngles = 0): { minX: number; maxX: number; minY: number; maxY: number } {
+  const b = localBox(typeof pose === 'number' ? puppetAngles(pose) : pose, TARGET_SCALE);
   const m = 2;
   const minX = -b.minX + m;
   const maxX = LOGICAL_SIZE - b.maxX - m;
@@ -208,12 +231,100 @@ export function boundsFor(pose = 0): { minX: number; maxX: number; minY: number;
 }
 
 /** Yeri bu duruşun sınırlarına çeker, ölçeği sabitler (savunanın seçtiği yer ya da bozuk girdi güvenle kullanılır). */
-export function clampPose(p: { cx: number; cy: number; pose?: number }): TargetPose {
+export function clampPose(p: { cx: number; cy: number; pose?: number; angles?: PuppetAngles }): TargetPose {
   const pose = normPose(p.pose);
-  const b = boundsFor(pose);
+  const angles = validAngles(p.angles) ? { ...p.angles, armL: [...p.angles.armL], armR: [...p.angles.armR], legL: [...p.angles.legL], legR: [...p.angles.legR] } as PuppetAngles : undefined;
+  const b = boundsFor(angles ?? pose);
   const fx = Number.isFinite(p.cx) ? p.cx : 128;
   const fy = Number.isFinite(p.cy) ? p.cy : 128;
-  return { cx: Math.min(b.maxX, Math.max(b.minX, fx)), cy: Math.min(b.maxY, Math.max(b.minY, fy)), scale: TARGET_SCALE, pose };
+  const out: TargetPose = { cx: Math.min(b.maxX, Math.max(b.minX, fx)), cy: Math.min(b.maxY, Math.max(b.minY, fy)), scale: TARGET_SCALE, pose };
+  if (angles) out.angles = angles;
+  return out;
+}
+
+/** Kuklanın elle oynatılabilen parçaları */
+export type PuppetPart = 'head' | 'armL' | 'armR' | 'legL' | 'legR';
+
+/** Tuvaldeki bir noktada kuklanın hangi ucu (baş, el, ayak) var; yoksa null (gövde ya da boşluk) */
+export function partAt(pose: TargetPose, x: number, y: number, slack = 8): PuppetPart | null {
+  const sh = silhouetteShape(pose);
+  const parts: [PuppetPart, Circle][] = [
+    ['head', sh.head],
+    ['armL', sh.ends[0]],
+    ['armR', sh.ends[1]],
+    ['legL', sh.ends[2]],
+    ['legR', sh.ends[3]],
+  ];
+  let best: PuppetPart | null = null;
+  let bestD = Infinity;
+  for (const [part, c] of parts) {
+    const d = Math.hypot(x - c.x, y - c.y) - c.r;
+    if (d <= slack && d < bestD) {
+      best = part;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+const angleOf = (vx: number, vy: number): number => (Math.atan2(vx, vy) * 180) / Math.PI;
+const wrap = (deg: number): number => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+/**
+ * Kukla gibi oynatma: bir ucu (baş, el ya da ayak) tuvaldeki bir noktaya doğru çeker. Kol ve bacak iki parçalıdır; dirsek ve diz
+ * kendiliğinden bükülür (iki kemikli ters kinematik, bükülme yönü korunur). Baş boynu döndürür. Kukla tuvale sığmazsa ya da
+ * yer sınırlara çekilir; sığmayan duruş kabul edilmez (eski duruş döner).
+ */
+export function poseLimb(pose: TargetPose, part: PuppetPart, x: number, y: number): TargetPose {
+  const P = PUPPET;
+  const a = anglesOf(pose);
+  const next: PuppetAngles = { ...a, armL: [...a.armL], armR: [...a.armR], legL: [...a.legL], legR: [...a.legR] };
+  const s = pose.scale;
+  // Dünya noktasını kuklanın yerel (dönmemiş, ölçeksiz) koordinatına çevir
+  const cr = Math.cos(rad(a.rot));
+  const sr = Math.sin(rad(a.rot));
+  const wx = x - pose.cx;
+  const wy = y - pose.cy;
+  const lx = (wx * cr + wy * sr) / s;
+  const ly = (-wx * sr + wy * cr) / s;
+  if (part === 'head') {
+    next.neck = angleOf(lx, ly - -P.torsoHalf);
+  } else {
+    const spec = {
+      armL: { root: [-P.shoulderX, P.shoulderY], l1: P.upperArm, l2: P.foreArm },
+      armR: { root: [P.shoulderX, P.shoulderY], l1: P.upperArm, l2: P.foreArm },
+      legL: { root: [-P.hipX, P.torsoHalf], l1: P.upperLeg, l2: P.lowerLeg },
+      legR: { root: [P.hipX, P.torsoHalf], l1: P.upperLeg, l2: P.lowerLeg },
+    }[part];
+    const vx = lx - spec.root[0];
+    const vy = ly - spec.root[1];
+    const d = Math.min(spec.l1 + spec.l2 - 0.5, Math.max(Math.abs(spec.l1 - spec.l2) + 0.5, Math.hypot(vx, vy)));
+    const theta = angleOf(vx, vy);
+    const cosA = (spec.l1 * spec.l1 + d * d - spec.l2 * spec.l2) / (2 * spec.l1 * d);
+    const alpha = (Math.acos(Math.max(-1, Math.min(1, cosA))) * 180) / Math.PI;
+    const solve = (sign: 1 | -1): [number, number] => {
+      const a1 = theta + sign * alpha;
+      const kx = spec.root[0] + Math.sin(rad(a1)) * spec.l1;
+      const ky = spec.root[1] + Math.cos(rad(a1)) * spec.l1;
+      return [wrap(a1), wrap(angleOf(lx - kx, ly - ky) - a1)];
+    };
+    // Bükülme yönü eski duruşa en yakın olan çözüm (dirsek/diz ters dönmesin)
+    const old = next[part];
+    const c1 = solve(1);
+    const c2 = solve(-1);
+    const cost = (c: [number, number]): number => Math.abs(wrap(c[1] - old[1])) + 0.25 * Math.abs(wrap(c[0] - old[0]));
+    next[part] = cost(c1) <= cost(c2) ? c1 : c2;
+  }
+  if (!validAngles(next)) return pose;
+  return clampPose({ cx: pose.cx, cy: pose.cy, pose: pose.pose, angles: next });
+}
+
+/** Tüm kuklayı döndürür (derece); tuvale sığmazsa eski duruş kalır */
+export function rotatePuppet(pose: TargetPose, delta: number): TargetPose {
+  const a = anglesOf(pose);
+  const next: PuppetAngles = { ...a, rot: wrap(a.rot + delta), armL: [...a.armL], armR: [...a.armR], legL: [...a.legL], legR: [...a.legR] };
+  if (!validAngles(next)) return pose;
+  return clampPose({ cx: pose.cx, cy: pose.cy, pose: pose.pose, angles: next });
 }
 
 /** Tuvalin ortasında dik duruş (silüet verilmeyen hesaplar ve laboratuvar için) */
@@ -249,7 +360,7 @@ export function targetPoseFor(cycle: number, attacker: SlotLike): TargetPose {
 
 /** Kuklanın tuvaldeki parçaları. */
 export function silhouetteShape(pose: TargetPose): SilhouetteShape {
-  const local = buildLocal(puppetAngles(pose.pose), pose.scale);
+  const local = buildLocal(anglesOf(pose), pose.scale);
   const mv = (c: Circle): Circle => ({ x: c.x + pose.cx, y: c.y + pose.cy, r: c.r });
   return {
     head: mv(local.head),
@@ -283,7 +394,7 @@ const cache = new Map<string, Uint8Array>();
 
 /** Yoğunluk haritası hücrelerinin bölgeleri (GRID×GRID, hücre ortasına göre). Duruş başına bir kez hesaplanır. */
 export function zoneMap(pose: TargetPose): Uint8Array {
-  const key = `${pose.cx}:${pose.cy}:${pose.scale}:${normPose(pose.pose)}`;
+  const key = poseKey(pose);
   let map = cache.get(key);
   if (!map) {
     const shape = silhouetteShape(pose);

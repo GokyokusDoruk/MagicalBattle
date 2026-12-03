@@ -10,8 +10,10 @@ Her büyücünün bir **silüeti** vardır: eklemli bir **kukla** (gövde, boyun
   duruşta başka açıdadır. Dışarıdan bakan hangi yuvarlağın baş olduğunu ayırt edemez. Baş bölgesi hesapta vardır (×1.25).
 - **Hacim sabit:** parça boyları ve kalınlıkları hep aynıdır (`TARGET_SCALE`, tuvalin ~%13-15'i); kimse küçülüp bir köşeye sıkışamaz.
   Kukla tuvalin dışına taşamaz (`boundsFor`, `clampPose`).
-- **Savunan yerini ve duruşunu seçer:** her saldırıdan önce "Yerini seç" ekranında (7 sn, `ui/positionPicker.ts`) silüetini sürükler,
-  "🎭 Duruş" ile kollarını, bacaklarını ve başını başka yere alır. Kendi başını parlak bir halkayla görür. Botlar rastgele seçer.
+- **Savunan kuklasını kendisi kurar:** her saldırıdan önce "Yerini seç" ekranında (10 sn, `ui/positionPicker.ts`) silüeti kukla gibi oynatır.
+  - **Baş, el ya da ayak** tutulup sürüklenince o uç oraya gider; dirsek ve diz kendiliğinden bükülür (iki kemikli ters kinematik, `poseLimb`), baş boynu döndürür.
+  - **Gövdeden** tutulunca bütün kukla yer değiştirir. ⟲ ⟳ tüm kuklayı 20° döndürür, 🎲 rastgele bir duruş verir.
+  - Elle kurulan açılar `TargetPose.angles` içinde taşınır. Kukla tuvale sığmayacak bir duruşa getirilemez, boyu sabittir. Kendi başını parlak bir halkayla görür. Botlar rastgele duruş seçer.
 - **Saldıran ne görür:** oyuncu **her seviyede** rakibin kuklasını bulanık, tek renk bir gölge olarak görür (baş elden ayırt edilmez).
   Botlar eskisi gibi: Kolay'da gövdeye nişan alır, Normal ve Zor'da körlemesine çizer (denge aynen kalır).
 - **Silüet kalınlığı:** gövde, boyun, kollar, bacaklar ve uçlar %25 kalın (`PUPPET_THICKNESS`). Silüet daha çok alan kaplar, boyu tuvale sığar.
