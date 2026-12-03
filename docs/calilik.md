@@ -16,6 +16,6 @@ Sırayla, hepsi yumuşak geçişlerle:
 ## Karakter çalıda
 
 Çalılık karolarında karakterin önüne **yaprak katmanı** gelir: oyuncunun bulunduğu karo ve iki yanındaki çalı karoları üstte bir yaprak kümesiyle çizilir,
-böylece karakterin başı ve gövdesi görünür, alt kısmı çalının içinde kalır. Kümeler hafifçe sallanır. En çok 3 küme çizilir (havuz yeniden kullanılır).
+böylece karakterin başı ve gövdesi görünür, alt kısmı çalının içinde kalır. Yaprak kümesi yalnızca karakterin bulunduğu çalılık karosunda, tek küme olarak çizilir ve sallanmaz (çalılığa girmediğin sürece çevredeki çalılar kıpırdamaz).
 
 Kod: `ui/encounterIntro.ts`, `world/WorldScene.ts` (`updateBushes`), `world/textures.ts` (`BUSH_KEY`), `ui/worldFight.ts` (fade-in), `game.ts`.

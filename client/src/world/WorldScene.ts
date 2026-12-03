@@ -231,32 +231,26 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Çalılık karolarında karakterin önüne yaprak kümesi koyar (karakterin alt yarısı çalıda gibi görünür). Oyuncunun bulunduğu satır,
-   * üç karo genişliğinde taranır; çalı olan her karoya bir küme çizilir ve hafifçe sallanır. Havuz yeniden kullanılır.
+   * Karakter bir çalılık karosundaysa önüne yaprak kümesi koyar (karakterin alt yarısı çalıda gibi görünür). Yalnızca karakterin
+   * bulunduğu karoda çizilir ve **hareket etmez**: çalılığa girmediğin sürece çevredeki çalılar kıpırdamaz.
    */
-  private updateBushes(time: number): void {
+  private updateBushes(_time: number): void {
     const { map } = this.ctx;
     const tx = Math.floor(this.pos.x / TILE_SIZE);
     const ty = Math.floor(this.pos.y / TILE_SIZE);
-    let used = 0;
-    for (let dy = 0; dy <= 0; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const x = tx + dx;
-        const y = ty + dy;
-        if (x < 0 || y < 0 || x >= map.width || y >= map.height || tileAt(map, x, y) !== Tile.Thicket) continue;
-        let img = this.bushes[used];
-        if (!img) {
-          img = this.add.image(0, 0, this.bushKey).setOrigin(0.5, 1).setDepth(11);
-          if (this.bushKey !== BUSH_KEY) img.setDisplaySize(TILE_SIZE * 1.1, TILE_SIZE * 0.62);
-          this.bushes.push(img);
-        }
-        const sway = Math.sin(time / 420 + x * 1.7 + y) * 0.9;
-        img.setPosition(x * TILE_SIZE + TILE_SIZE / 2 + sway, (y + 1) * TILE_SIZE);
-        img.setVisible(true);
-        used++;
-      }
+    const inside = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && tileAt(map, tx, ty) === Tile.Thicket;
+    if (!inside) {
+      for (const b of this.bushes) b.setVisible(false);
+      return;
     }
-    for (let i = used; i < this.bushes.length; i++) this.bushes[i].setVisible(false);
+    let img = this.bushes[0];
+    if (!img) {
+      img = this.add.image(0, 0, this.bushKey).setOrigin(0.5, 1).setDepth(11);
+      if (this.bushKey !== BUSH_KEY) img.setDisplaySize(TILE_SIZE * 1.1, TILE_SIZE * 0.62);
+      this.bushes.push(img);
+    }
+    img.setPosition(tx * TILE_SIZE + TILE_SIZE / 2, (ty + 1) * TILE_SIZE).setVisible(true);
+    for (let i = 1; i < this.bushes.length; i++) this.bushes[i].setVisible(false);
   }
 
   /**
