@@ -1,5 +1,5 @@
 import { BRUSH_RADIUS, CELL, DWELL_SAMPLE_MS, GRID, LOGICAL_SIZE } from '../battle/gesture/config';
-import { normPose, silhouetteShape, type TargetPose } from '../battle/damage/target';
+import { poseKey, silhouetteShape, type TargetPose } from '../battle/damage/target';
 import type { Element } from '../battle/damage/elements';
 import { ElementParticles, drawBurnScar, drawElementStrokes, drawMudPatch, preloadTextures } from './elementFx';
 import { areaPlan, type AreaRegion } from '../battle/gesture/area';
@@ -57,7 +57,7 @@ export interface DrawingCanvasOptions extends SessionOptions {
 export function paintSilhouette(ctx: CanvasRenderingContext2D, target: TargetPose, scale: number, tone: 'enemy' | 'self' = 'enemy'): void {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
-  const key = `${target.cx}:${target.cy}:${target.scale}:${normPose(target.pose)}:${scale}:${w}:${h}:${tone}`;
+  const key = `${poseKey(target)}:${scale}:${w}:${h}:${tone}`;
   if (silhouetteCache?.key !== key) silhouetteCache = { key, image: renderSilhouetteLayer(target, scale, w, h, tone) };
   if (!silhouetteCache.image) return;
   ctx.save();
